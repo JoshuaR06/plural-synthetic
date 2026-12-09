@@ -6,64 +6,64 @@ Analysis date: 26 November 2026. Evidence: the four files supplied with this req
 
 | Source | Observed contents | Role in this analysis |
 | --- | --- | --- |
-| `export_bVP6Jt40jqYWC2tfp54TZlg0sqq2.json` | One JSON object with 43 collection arrays; 23 non-empty collections. | Broadest direct-export specimen; user identifies it as a file in Joshua’s repository. Its contents include personal records and operational/authentication data. Repository location does not make it synthetic. |
+| Broad direct export | One JSON object with 43 collection arrays. | Broadest direct-export specimen. It was supplied from outside this repository. Its contents include personal records and operational/authentication data. Repository location does not make it synthetic. |
 | `simplyplural-official.json` | One JSON object with 8 collection arrays; 5 fictional members and 6 groups. | Existing synthetic subset. Its filename alone does not establish complete SP coverage. |
-| `sp_export.zip` | 117 ZIP entries: 66 JSON files, 47 PNGs, one Thumbs.db, and directory entries. Includes API wrappers, per-member notes, and a capture manifest. | API-capture/breakout evidence; retains shapes absent from the smaller synthetic subset. Thumbs.db is a Windows image cache, not an SP account database. |
-| `sp.zip` | 14 root JSON files including a conversion manifest and duplicated user/me profiles. | User identifies this as the original unmodified export archive. Its packaged contents are a breakout representation: manifest source_format is official_simply_plural_export_probe, and input_file_name names another source JSON. Preserve the user-provided provenance while recording this observable distinction. |
+| API capture | Wrapped collection responses, per-member note files, image files, and a capture manifest. A Windows image cache (`Thumbs.db`) in the capture is not an SP account database. | API-capture evidence; retains shapes absent from the smaller synthetic subset. |
+| Breakout archive | Root JSON files, including a conversion manifest and duplicated user/me profiles. | Supplied as the original unmodified export archive. Its packaged contents are a breakout representation: manifest source_format is official_simply_plural_export_probe, and input_file_name names another source JSON. Preserve that provenance while recording this observable distinction. |
 
-The files are not interchangeable snapshots. The broad export has 51 members, 2 groups, 3 buckets, and 4 notes. Both breakout archives have 49 members, no groups, and 2 buckets. These differences must not be silently reconciled or described as conversion loss without the upstream conversion history.
+The files are not interchangeable snapshots. Member, group, bucket, note, and front-history populations differ between the broad direct export and the breakout archives. These differences must not be silently reconciled or described as conversion loss without the upstream conversion history.
 
-`sp.zip` manifest lists `notes/` with count 2, but no notes folder or note files are packaged. `sp_export.zip` actually contains four note records spread over 49 numbered note files; the other files are empty arrays. The capture includes 892 front-history rows plus a separate 889-row start/end query result; the latter is not a second set to concatenate.
+The breakout archive's manifest lists notes, but no notes folder or note files are packaged. The API capture contains note records spread over numbered note files; other note files are empty arrays. The capture includes a front-history collection plus a separate start/end query result; the latter is not a second set to concatenate.
 
 ## 2. Collection coverage
 
-A dash means the collection/file is not present. Zero means an observed empty array. Non-empty specimens establish fields; empty arrays do not establish record schemas.
+`absent` means the collection or file is not present. `empty` means an observed empty array. `present` means the collection was non-empty. Non-empty specimens establish fields; empty arrays do not establish record schemas. The Existing synthetic column is the fictional file's own counts.
 
-| Collection | Broad export | Existing synthetic | sp.zip | API capture |
-| --- | ---: | ---: | ---: | ---: |
-| `securityLogs` | 38 | — | — | — |
-| `events` | 0 | — | — | — |
-| `private` | 1 | — | — | — |
-| `sharedFront` | 1 | — | — | — |
-| `channelCategories` | 1 | — | 1 | 1 |
-| `automatedReminders` | 0 | — | 0 | 0 |
-| `repeatedRemidners` | 0 | — | — | — |
-| `avatarExports` | 6 | — | — | — |
-| `boardMessages` | 3 | — | — | — |
-| `customFields` | 7 | 2 | 7 | 7 |
-| `repeatedReminders` | 0 | — | 0 | 0 |
-| `undeliveredMessages` | 0 | — | — | — |
-| `serverData` | 2 | — | — | — |
-| `cancelFeedback` | 0 | — | — | — |
-| `pendingFriendRequests` | 0 | — | — | — |
-| `polls` | 0 | — | 0 | 0 |
-| `fronters` | 0 | — | — | — |
-| `subscribers` | 0 | — | — | — |
-| `dataExports` | 5 | — | — | — |
-| `users` | 1 | 1 | 1 | 1 |
-| `tokens` | 1 | — | — | — |
-| `channels` | 6 | — | 6 | 6 |
-| `queuedEvents` | 0 | — | — | — |
-| `test` | 0 | — | — | — |
-| `reports` | 7 | — | — | — |
-| `notes` | 4 | 2 | — (manifest: 2) | 4 |
-| `members` | 51 | 5 | 49 | 49 |
-| `messages` | 0 | — | — | — |
-| `privateFront` | 1 | — | — | — |
-| `comments` | 0 | — | — | — |
-| `notifications` | 0 | — | — | — |
-| `chatMessages` | 7 | — | — | — |
-| `groups` | 2 | 6 | 0 | 0 |
-| `privacyBuckets` | 3 | 2 | 2 | 2 |
-| `potato` | 0 | — | — | — |
-| `views` | 0 | — | — | — |
-| `friends` | 2 | — | 2 | 2 |
-| `verifiedKeys` | 0 | — | — | — |
-| `frontHistory` | 892 | 6 | 892 | 892 |
-| `invalidJwtTokens` | 0 | — | — | — |
-| `usage` | 17 | — | — | — |
-| `frontStatuses` | 1 | 1 | — | 0 |
-| `socketNotifications` | 0 | — | — | — |
+| Collection | Broad direct export | Existing synthetic | Breakout archive | API capture |
+| --- | --- | ---: | --- | --- |
+| `securityLogs` | present | — | absent | absent |
+| `events` | empty | — | absent | absent |
+| `private` | present | — | absent | absent |
+| `sharedFront` | present | — | absent | absent |
+| `channelCategories` | present | — | present | present |
+| `automatedReminders` | empty | — | empty | empty |
+| `repeatedRemidners` | empty | — | absent | absent |
+| `avatarExports` | present | — | absent | absent |
+| `boardMessages` | present | — | absent | absent |
+| `customFields` | present | 2 | present | present |
+| `repeatedReminders` | empty | — | empty | empty |
+| `undeliveredMessages` | empty | — | absent | absent |
+| `serverData` | present | — | absent | absent |
+| `cancelFeedback` | empty | — | absent | absent |
+| `pendingFriendRequests` | empty | — | absent | absent |
+| `polls` | empty | — | empty | empty |
+| `fronters` | empty | — | absent | absent |
+| `subscribers` | empty | — | absent | absent |
+| `dataExports` | present | — | absent | absent |
+| `users` | present | 1 | present | present |
+| `tokens` | present | — | absent | absent |
+| `channels` | present | — | present | present |
+| `queuedEvents` | empty | — | absent | absent |
+| `test` | empty | — | absent | absent |
+| `reports` | present | — | absent | absent |
+| `notes` | present | 2 | absent | present |
+| `members` | present | 5 | present | present |
+| `messages` | empty | — | absent | absent |
+| `privateFront` | present | — | absent | absent |
+| `comments` | empty | — | absent | absent |
+| `notifications` | empty | — | absent | absent |
+| `chatMessages` | present | — | absent | absent |
+| `groups` | present | 6 | empty | empty |
+| `privacyBuckets` | present | 2 | present | present |
+| `potato` | empty | — | absent | absent |
+| `views` | empty | — | absent | absent |
+| `friends` | present | — | present | present |
+| `verifiedKeys` | empty | — | absent | absent |
+| `frontHistory` | present | 6 | present | present |
+| `invalidJwtTokens` | empty | — | absent | absent |
+| `usage` | present | — | absent | absent |
+| `frontStatuses` | present | 1 | absent | empty |
+| `socketNotifications` | empty | — | absent | absent |
 
 The broad specimen contains both `repeatedRemidners` and `repeatedReminders`. Preserve their distinct observed spellings in the inventory; neither has a non-empty record from which to infer a schema.
 
@@ -96,119 +96,119 @@ Collection files hold direct arrays. `me.json` and `user.json` hold a direct pro
 
 ## 4. Observed non-empty record types
 
-These tables cover top-level record fields across all four specimens. Presence counts are for the broad export where a collection is non-empty; additional fields from other specimens are listed with their own evidence. A field name suggests intent in some operational collections; those descriptions are provisional unless a reference rule below confirms the association.
+These tables cover top-level record fields across all four specimens. A listed field was observed on a non-empty collection. A field that is not on every record says so in its meaning, without a count. Additional fields from other specimens are listed with their own evidence. A field name suggests intent in some operational collections; those descriptions are provisional unless a reference rule below confirms the association.
 
 ### `securityLogs[]`
 
-Authentication/security history. Broad-export records: 38.
+Authentication/security history.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 38/38 | Record identifier within its collection. |
-| `action` | string | 38/38 | Security-log operation description/code. |
-| `at` | integer | 38/38 | Security-log integer timestamp. |
-| `ip` | string | 38/38 | Security-log IP address; personal operational data. |
-| `uid` | string | 38/38 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `action` | string | Security-log operation description/code. |
+| `at` | integer | Security-log integer timestamp. |
+| `ip` | string | Security-log IP address; personal operational data. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `private[]`
 
-Private account settings and operational state. Broad-export records: 1.
+Private account settings and operational state.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 1/1 | Record identifier within its collection. |
-| `auditContentChanges` | boolean | 1/1 | Audit-content preference. |
-| `auditRetention` | integer | 1/1 | Audit-retention value; units unresolved. |
-| `categories` | array | 1/1 | Category reference array in private settings. |
-| `defaultPrivacySettings` | object | 1/1 | Per-resource default bucket/audience arrays on the private settings record. |
-| `generationsLeft` | integer | 1/1 | Stored remaining-generation count. |
-| `hideAudits` | boolean | 1/1 | Audit-display preference. |
-| `lastExport` | integer | 1/1 | Export timestamp value. |
-| `lastExportAttempt` | integer | 1/1 | Export-attempt timestamp value. |
-| `lastGenerationReset` | integer | 1/1 | Generation-counter reset timestamp. |
-| `lastOperationTime` | integer | 1/1 | Last-operation integer timestamp. |
-| `lastRefresh` | integer | 1/1 | Refresh timestamp value. |
-| `latestVersion` | integer | 1/1 | Stored client/version marker. |
-| `location` | string | 1/1 | Stored location value; personal operational data. |
-| `notificationHistory` | array | 1/1 | Nested notification-history records. |
-| `notificationToken` | array | 1/1 | Push-notification token collection; never copied into synthetic output. |
-| `termsOfServiceAccepted` | boolean | 1/1 | Observed acceptance flag; both spellings coexist. |
-| `termsOfServicesAccepted` | boolean | 1/1 | Observed acceptance flag; distinct spelling retained in the source. |
-| `uid` | string | 1/1 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `auditContentChanges` | boolean | Audit-content preference. |
+| `auditRetention` | integer | Audit-retention value; units unresolved. |
+| `categories` | array | Category reference array in private settings. |
+| `defaultPrivacySettings` | object | Per-resource default bucket/audience arrays on the private settings record. |
+| `generationsLeft` | integer | Stored remaining-generation count. |
+| `hideAudits` | boolean | Audit-display preference. |
+| `lastExport` | integer | Export timestamp value. |
+| `lastExportAttempt` | integer | Export-attempt timestamp value. |
+| `lastGenerationReset` | integer | Generation-counter reset timestamp. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. |
+| `lastRefresh` | integer | Refresh timestamp value. |
+| `latestVersion` | integer | Stored client/version marker. |
+| `location` | string | Stored location value; personal operational data. |
+| `notificationHistory` | array | Nested notification-history records. |
+| `notificationToken` | array | Push-notification token collection; never copied into synthetic output. |
+| `termsOfServiceAccepted` | boolean | Observed acceptance flag; both spellings coexist. |
+| `termsOfServicesAccepted` | boolean | Observed acceptance flag; distinct spelling retained in the source. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `sharedFront[]`
 
-Shared front-summary cache. Broad-export records: 1.
+Shared front-summary cache.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 1/1 | Record identifier within its collection. |
-| `beforeCustomFrontString` | string | 1/1 | Prior cached custom-front text. |
-| `beforeFrontNotificationString` | string | 1/1 | Prior cached front-notification text. |
-| `customFrontString` | string | 1/1 | Cached/rendered custom-front text. |
-| `customFronters` | array | 1/1 | Current custom-front identifier array on a front summary. |
-| `frontNotificationString` | string | 1/1 | Cached front-notification text. |
-| `frontString` | string | 1/1 | Cached/rendered front text. |
-| `fronters` | array | 1/1 | Current member identifier array on a front summary. |
-| `uid` | string | 1/1 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `beforeCustomFrontString` | string | Prior cached custom-front text. |
+| `beforeFrontNotificationString` | string | Prior cached front-notification text. |
+| `customFrontString` | string | Cached/rendered custom-front text. |
+| `customFronters` | array | Current custom-front identifier array on a front summary. |
+| `frontNotificationString` | string | Cached front-notification text. |
+| `frontString` | string | Cached/rendered front text. |
+| `fronters` | array | Current member identifier array on a front summary. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `channelCategories[]`
 
-Chat channel categories. Broad-export records: 1.
+Chat channel categories.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 1/1 | Record identifier within its collection. |
-| `channels` | array | 1/1 | Channel identifier array on a category. |
-| `desc` | string | 1/1 | Description text. |
-| `lastOperationTime` | integer | 1/1 | Last-operation integer timestamp. |
-| `name` | string | 1/1 | Display label. |
-| `uid` | string | 1/1 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `channels` | array | Channel identifier array on a category. |
+| `desc` | string | Description text. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. |
+| `name` | string | Display label. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `avatarExports[]`
 
-Avatar-export access/download records. Broad-export records: 6.
+Avatar-export access/download records.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 6/6 | Record identifier within its collection. |
-| `downloads` | integer | 5/6 | Download counter. |
-| `exp` | integer | 6/6 | Expiry value on an export-access record; units require verification. |
-| `key` | string | 6/6 | Export/download access key; never copied into synthetic output. |
-| `lastDownload` | integer | 5/6 | Last-download timestamp value. |
-| `uid` | string | 6/6 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `downloads` | integer | Download counter. Not present on every record. |
+| `exp` | integer | Expiry value on an export-access record; units require verification. |
+| `key` | string | Export/download access key; never copied into synthetic output. |
+| `lastDownload` | integer | Last-download timestamp value. Not present on every record. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `boardMessages[]`
 
-Member board messages. Broad-export records: 3.
+Member board messages.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 3/3 | Record identifier within its collection. |
-| `lastOperationTime` | integer | 3/3 | Last-operation integer timestamp. |
-| `message` | string | 3/3 | Message content; some chat rows also carry an iv and may be encrypted. |
-| `read` | boolean | 3/3 | Read state. |
-| `supportMarkdown` | boolean | 3/3 | Markdown flag with singular support spelling; null also occurs on migrated field definitions. |
-| `title` | string | 3/3 | Title text. |
-| `uid` | string | 3/3 | Owning user/system identifier where used as ownership; compare the collection context. |
-| `writtenAt` | integer | 3/3 | Message integer timestamp. |
-| `writtenBy` | string | 3/3 | Message author identifier. |
-| `writtenFor` | string | 3/3 | Message recipient identifier. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. |
+| `message` | string | Message content; some chat rows also carry an iv and may be encrypted. |
+| `read` | boolean | Read state. |
+| `supportMarkdown` | boolean | Markdown flag with singular support spelling; null also occurs on migrated field definitions. |
+| `title` | string | Title text. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
+| `writtenAt` | integer | Message integer timestamp. |
+| `writtenBy` | string | Message author identifier. |
+| `writtenFor` | string | Message recipient identifier. |
 
 ### `customFields[]`
 
-Custom-field definitions. Broad-export records: 7.
+Custom-field definitions.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 7/7 | Record identifier within its collection. |
-| `buckets` | array | 7/7 | References to privacy-bucket records. Visibility/audience association, not an edit-permission list. |
-| `name` | string | 7/7 | Display label. |
-| `oid` | string | 7/7 | Legacy identifier on a migrated custom field; matches a users.fields key in the broad export. |
-| `order` | string | 7/7 | Field ordering token; integers and rank strings are both observed. |
-| `supportMarkdown` | null | 7/7 | Markdown flag with singular support spelling; null also occurs on migrated field definitions. |
-| `type` | integer | 7/7 | Numeric custom-field type code. Complete code meanings are not established by these specimens. |
-| `uid` | string | 7/7 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `buckets` | array | References to privacy-bucket records. Visibility/audience association, not an edit-permission list. |
+| `name` | string | Display label. |
+| `oid` | string | Legacy identifier on a migrated custom field; matches a users.fields key in the broad export. |
+| `order` | string | Field ordering token; integers and rank strings are both observed. |
+| `supportMarkdown` | null | Markdown flag with singular support spelling; null also occurs on migrated field definitions. |
+| `type` | integer | Numeric custom-field type code. Complete code meanings are not established by these specimens. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 Additional fields seen only in another supplied specimen:
 - `preventTrusted` (boolean): Legacy trusted-audience privacy flag; exact interaction requires the SP behavior contract.
@@ -216,208 +216,208 @@ Additional fields seen only in another supplied specimen:
 
 ### `serverData[]`
 
-Server-side per-user state. Broad-export records: 2.
+Server-side per-user state.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 2/2 | Record identifier within its collection. |
-| `lastReadMessage` | integer | 1/2 | Server message-read position value. |
-| `migrated` | boolean | 1/2 | Migration-state flag on server data. |
-| `uid` | string | 2/2 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `lastReadMessage` | integer | Server message-read position value. Not present on every record. |
+| `migrated` | boolean | Migration-state flag on server data. Not present on every record. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `dataExports[]`
 
-Export access/download records. Broad-export records: 5.
+Export access/download records.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 5/5 | Record identifier within its collection. |
-| `downloads` | integer | 5/5 | Download counter. |
-| `exp` | integer | 5/5 | Expiry value on an export-access record; units require verification. |
-| `key` | string | 5/5 | Export/download access key; never copied into synthetic output. |
-| `lastDownload` | integer | 5/5 | Last-download timestamp value. |
-| `uid` | string | 5/5 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `downloads` | integer | Download counter. |
+| `exp` | integer | Expiry value on an export-access record; units require verification. |
+| `key` | string | Export/download access key; never copied into synthetic output. |
+| `lastDownload` | integer | Last-download timestamp value. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `users[]`
 
-User/system profile. Broad-export records: 1.
+User/system profile.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 1/1 | Record identifier within its collection. |
-| `avatarUrl` | string | 1/1 | Avatar URL reference. |
-| `color` | string | 1/1 | Display color string; preserve its observed representation. |
-| `desc` | string | 1/1 | Description text. |
-| `fields` | object | 1/1 | Embedded legacy field-definition map on a user. Keys differ from migrated customFields IDs in the broad export. |
-| `frame` | object | 1/1 | Avatar decoration/frame object; often empty. |
-| `isAsystem` | boolean | 1/1 | User/system classification flag; preserve this exact spelling. |
-| `lastOperationTime` | integer | 1/1 | Last-operation integer timestamp. |
-| `supportDescMarkdown` | boolean | 1/1 | Markdown flag for a description. |
-| `uid` | string | 1/1 | Owning user/system identifier where used as ownership; compare the collection context. |
-| `username` | string | 1/1 | User/system display or account name. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `avatarUrl` | string | Avatar URL reference. |
+| `color` | string | Display color string; preserve its observed representation. |
+| `desc` | string | Description text. |
+| `fields` | object | Embedded legacy field-definition map on a user. Keys differ from migrated customFields IDs in the broad export. |
+| `frame` | object | Avatar decoration/frame object; often empty. |
+| `isAsystem` | boolean | User/system classification flag; preserve this exact spelling. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. |
+| `supportDescMarkdown` | boolean | Markdown flag for a description. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
+| `username` | string | User/system display or account name. |
 
 ### `tokens[]`
 
-Authentication token records. Broad-export records: 1.
+Authentication token records.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 1/1 | Record identifier within its collection. |
-| `permission` | integer | 1/1 | Token permission code; distinct from PB permissions. Its vocabulary is not established here. |
-| `token` | string | 1/1 | Authentication token; never copied into synthetic output. |
-| `uid` | string | 1/1 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `permission` | integer | Token permission code; distinct from PB permissions. Its vocabulary is not established here. |
+| `token` | string | Authentication token; never copied into synthetic output. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `channels[]`
 
-Chat channels. Broad-export records: 6.
+Chat channels.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 6/6 | Record identifier within its collection. |
-| `desc` | string | 6/6 | Description text. |
-| `lastOperationTime` | integer | 6/6 | Last-operation integer timestamp. |
-| `name` | string | 6/6 | Display label. |
-| `uid` | string | 6/6 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `desc` | string | Description text. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. |
+| `name` | string | Display label. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `reports[]`
 
-Generated report records. Broad-export records: 7.
+Generated report records.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 7/7 | Record identifier within its collection. |
-| `createdAt` | integer | 7/7 | Report creation timestamp. |
-| `uid` | string | 7/7 | Owning user/system identifier where used as ownership; compare the collection context. |
-| `url` | string | 7/7 | Report URL; may contain access information. |
-| `usedSettings` | object | 7/7 | Nested report-generation settings. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `createdAt` | integer | Report creation timestamp. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
+| `url` | string | Report URL; may contain access information. |
+| `usedSettings` | object | Nested report-generation settings. |
 
 ### `notes[]`
 
-Member-associated notes. Broad-export records: 4.
+Member-associated notes.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 4/4 | Record identifier within its collection. |
-| `color` | string | 4/4 | Display color string; preserve its observed representation. |
-| `date` | integer | 4/4 | Note date represented as an integer timestamp. |
-| `lastOperationTime` | integer | 4/4 | Last-operation integer timestamp. |
-| `member` | string | 4/4 | Note owner/member reference, or front-history participant; custom fronts refer to frontStatuses. |
-| `note` | string | 4/4 | Note body. |
-| `supportMarkdown` | boolean | 4/4 | Markdown flag with singular support spelling; null also occurs on migrated field definitions. |
-| `title` | string | 4/4 | Title text. |
-| `uid` | string | 4/4 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `color` | string | Display color string; preserve its observed representation. |
+| `date` | integer | Note date represented as an integer timestamp. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. |
+| `member` | string | Note owner/member reference, or front-history participant; custom fronts refer to frontStatuses. |
+| `note` | string | Note body. |
+| `supportMarkdown` | boolean | Markdown flag with singular support spelling; null also occurs on migrated field definitions. |
+| `title` | string | Title text. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `members[]`
 
-Member profiles and their field values. Broad-export records: 51.
+Member profiles and their field values.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 51/51 | Record identifier within its collection. |
-| `archived` | boolean | 31/51 | Member archive flag; spelling differs from PB isArchived. |
-| `archivedReason` | string | 31/51 | Archive explanation text. |
-| `avatarUrl` | string | 51/51 | Avatar URL reference. |
-| `avatarUuid` | string | 49/51 | Avatar identifier/reference, not embedded image bytes. |
-| `buckets` | array | 51/51 | References to privacy-bucket records. Visibility/audience association, not an edit-permission list. |
-| `color` | string | 51/51 | Display color string; preserve its observed representation. |
-| `desc` | string | 51/51 | Description text. |
-| `frame` | object | 49/51 | Avatar decoration/frame object; often empty. |
-| `info` | object | 38/51 | Member custom-field values keyed by customFields._id in these supplied files. |
-| `lastOperationTime` | integer | 51/51 | Last-operation integer timestamp. |
-| `name` | string | 51/51 | Display label. |
-| `pkId` | string | 49/51 | External/member-link identifier; exact contract not established here. |
-| `preventTrusted` | boolean | 44/51 | Legacy trusted-audience privacy flag; exact interaction requires the SP behavior contract. |
-| `preventsFrontNotifs` | boolean | 49/51 | Front-notification suppression flag. |
-| `private` | boolean | 44/51 | Legacy privacy flag; exact interaction with buckets requires the SP behavior contract. |
-| `pronouns` | string | 51/51 | Pronoun text. |
-| `receiveMessageBoardNotifs` | boolean | 31/51 | Member message-board notification flag. |
-| `supportDescMarkdown` | boolean | 51/51 | Markdown flag for a description. |
-| `uid` | string | 51/51 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `archived` | boolean | Member archive flag; spelling differs from PB isArchived. Not present on every record. |
+| `archivedReason` | string | Archive explanation text. Not present on every record. |
+| `avatarUrl` | string | Avatar URL reference. |
+| `avatarUuid` | string | Avatar identifier/reference, not embedded image bytes. Not on every member. |
+| `buckets` | array | References to privacy-bucket records. Visibility/audience association, not an edit-permission list. |
+| `color` | string | Display color string; preserve its observed representation. |
+| `desc` | string | Description text. |
+| `frame` | object | Avatar decoration/frame object; often empty. Not on every member. |
+| `info` | object | Member custom-field values keyed by customFields._id in these supplied files. Not on every member. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. |
+| `name` | string | Display label. |
+| `pkId` | string | External/member-link identifier; exact contract not established here. Not present on every record. |
+| `preventTrusted` | boolean | Legacy trusted-audience privacy flag; exact interaction requires the SP behavior contract. Not present on every record. |
+| `preventsFrontNotifs` | boolean | Front-notification suppression flag. Not present on every record. |
+| `private` | boolean | Legacy privacy flag; exact interaction with buckets requires the SP behavior contract. Not present on every record. |
+| `pronouns` | string | Pronoun text. |
+| `receiveMessageBoardNotifs` | boolean | Member message-board notification flag. Not present on every record. |
+| `supportDescMarkdown` | boolean | Markdown flag for a description. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `privateFront[]`
 
-Private front-summary cache. Broad-export records: 1.
+Private front-summary cache.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 1/1 | Record identifier within its collection. |
-| `beforeCustomFrontString` | string | 1/1 | Prior cached custom-front text. |
-| `beforeFrontNotificationString` | string | 1/1 | Prior cached front-notification text. |
-| `customFrontString` | string | 1/1 | Cached/rendered custom-front text. |
-| `customFronters` | array | 1/1 | Current custom-front identifier array on a front summary. |
-| `frontNotificationString` | string | 1/1 | Cached front-notification text. |
-| `frontString` | string | 1/1 | Cached/rendered front text. |
-| `fronters` | array | 1/1 | Current member identifier array on a front summary. |
-| `private` | boolean | 1/1 | Legacy privacy flag; exact interaction with buckets requires the SP behavior contract. |
-| `uid` | string | 1/1 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `beforeCustomFrontString` | string | Prior cached custom-front text. |
+| `beforeFrontNotificationString` | string | Prior cached front-notification text. |
+| `customFrontString` | string | Cached/rendered custom-front text. |
+| `customFronters` | array | Current custom-front identifier array on a front summary. |
+| `frontNotificationString` | string | Cached front-notification text. |
+| `frontString` | string | Cached/rendered front text. |
+| `fronters` | array | Current member identifier array on a front summary. |
+| `private` | boolean | Legacy privacy flag; exact interaction with buckets requires the SP behavior contract. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `chatMessages[]`
 
-Chat-message records. Broad-export records: 7.
+Chat-message records.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 7/7 | Record identifier within its collection. |
-| `channel` | string | 7/7 | Chat channel reference. |
-| `iv` | string | 7/7 | Cryptographic initialization-vector field; algorithm cannot be inferred from this alone. |
-| `lastOperationTime` | integer | 7/7 | Last-operation integer timestamp. |
-| `message` | string | 7/7 | Message content; some chat rows also carry an iv and may be encrypted. |
-| `uid` | string | 7/7 | Owning user/system identifier where used as ownership; compare the collection context. |
-| `writer` | string | 7/7 | Writer identifier. |
-| `writtenAt` | integer | 7/7 | Message integer timestamp. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `channel` | string | Chat channel reference. |
+| `iv` | string | Cryptographic initialization-vector field; algorithm cannot be inferred from this alone. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. |
+| `message` | string | Message content; some chat rows also carry an iv and may be encrypted. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
+| `writer` | string | Writer identifier. |
+| `writtenAt` | integer | Message integer timestamp. |
 
 ### `groups[]`
 
-Groups, parent links, and member associations. Broad-export records: 2.
+Groups, parent links, and member associations.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 2/2 | Record identifier within its collection. |
-| `buckets` | array | 2/2 | References to privacy-bucket records. Visibility/audience association, not an edit-permission list. |
-| `color` | string | 2/2 | Display color string; preserve its observed representation. |
-| `desc` | string | 2/2 | Description text. |
-| `emoji` | string | 2/2 | Emoji/icon text. |
-| `lastOperationTime` | integer | 2/2 | Last-operation integer timestamp. |
-| `members` | array | 2/2 | Member identifier array on a group. |
-| `name` | string | 2/2 | Display label. |
-| `parent` | string | 2/2 | Parent group identifier; the supplied synthetic sample uses the literal root for top-level groups. |
-| `supportDescMarkdown` | boolean | 2/2 | Markdown flag for a description. |
-| `uid` | string | 2/2 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `buckets` | array | References to privacy-bucket records. Visibility/audience association, not an edit-permission list. |
+| `color` | string | Display color string; preserve its observed representation. |
+| `desc` | string | Description text. |
+| `emoji` | string | Emoji/icon text. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. |
+| `members` | array | Member identifier array on a group. |
+| `name` | string | Display label. |
+| `parent` | string | Parent group identifier; the supplied synthetic sample uses the literal root for top-level groups. |
+| `supportDescMarkdown` | boolean | Markdown flag for a description. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `privacyBuckets[]`
 
-Named privacy/audience buckets. Broad-export records: 3.
+Named privacy/audience buckets.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 3/3 | Record identifier within its collection. |
-| `color` | string | 3/3 | Display color string; preserve its observed representation. |
-| `desc` | string | 3/3 | Description text. |
-| `icon` | string | 3/3 | Privacy-bucket icon text. |
-| `lastOperationTime` | integer | 1/3 | Last-operation integer timestamp. |
-| `name` | string | 3/3 | Display label. |
-| `rank` | string | 3/3 | Ordering token on a privacy bucket. |
-| `uid` | string | 3/3 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `color` | string | Display color string; preserve its observed representation. |
+| `desc` | string | Description text. |
+| `icon` | string | Privacy-bucket icon text. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. Not present on every record. |
+| `name` | string | Display label. |
+| `rank` | string | Ordering token on a privacy bucket. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `friends[]`
 
-Friend relationships and sharing preferences. Broad-export records: 2.
+Friend relationships and sharing preferences.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 2/2 | Record identifier within its collection. |
-| `buckets` | array | 2/2 | References to privacy-bucket records. Visibility/audience association, not an edit-permission list. |
-| `customFrontString` | string | 2/2 | Cached/rendered custom-front text. |
-| `frienduid` | string | 2/2 | Identifier of the other user in a friendship. |
-| `frontNotificationString` | string | 2/2 | Cached front-notification text. |
-| `frontString` | string | 2/2 | Cached/rendered front text. |
-| `getFrontNotif` | boolean | 2/2 | Friendship notification preference. |
-| `getTheirFrontNotif` | boolean | 1/2 | Other-direction front-notification preference. |
-| `lastOperationTime` | integer | 1/2 | Last-operation integer timestamp. |
-| `seeFront` | boolean | 2/2 | Friendship setting for front visibility. |
-| `seeMembers` | boolean | 2/2 | Friendship setting for member visibility. |
-| `trusted` | boolean | 2/2 | Friend trust flag. |
-| `uid` | string | 2/2 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `buckets` | array | References to privacy-bucket records. Visibility/audience association, not an edit-permission list. |
+| `customFrontString` | string | Cached/rendered custom-front text. |
+| `frienduid` | string | Identifier of the other user in a friendship. |
+| `frontNotificationString` | string | Cached front-notification text. |
+| `frontString` | string | Cached/rendered front text. |
+| `getFrontNotif` | boolean | Friendship notification preference. |
+| `getTheirFrontNotif` | boolean | Other-direction front-notification preference. Not present on every record. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. Not present on every record. |
+| `seeFront` | boolean | Friendship setting for front visibility. |
+| `seeMembers` | boolean | Friendship setting for member visibility. |
+| `trusted` | boolean | Friend trust flag. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 Additional fields seen only in another supplied specimen:
 - `avatarUrl` (string): Avatar URL reference.
@@ -431,87 +431,87 @@ Additional fields seen only in another supplied specimen:
 
 ### `frontHistory[]`
 
-Per-member/custom-front history rows. Broad-export records: 892.
+Per-member/custom-front history rows.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 892/892 | Record identifier within its collection. |
-| `custom` | boolean | 892/892 | Selects ordinary-member versus custom-front participation. |
-| `customStatus` | string | 29/892 | Free-text status on a front event; it is not the custom-front identifier. |
-| `endTime` | integer | 890/892 | Front-history end as an integer timestamp. Absent on the two live rows in the broad export. |
-| `lastOperationTime` | integer | 892/892 | Last-operation integer timestamp. |
-| `live` | boolean | 892/892 | Front-history live/open flag; validate alongside endTime. |
-| `member` | string | 892/892 | Note owner/member reference, or front-history participant; custom fronts refer to frontStatuses. |
-| `startTime` | integer | 892/892 | Front-history start as an integer timestamp; observed values are consistent with Unix milliseconds. |
-| `uid` | string | 892/892 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `custom` | boolean | Selects ordinary-member versus custom-front participation. |
+| `customStatus` | string | Free-text status on a front event; it is not the custom-front identifier. Not present on every record. |
+| `endTime` | integer | Front-history end as an integer timestamp. Absent on open rows. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. |
+| `live` | boolean | Front-history live/open flag; validate alongside endTime. |
+| `member` | string | Note owner/member reference, or front-history participant; custom fronts refer to frontStatuses. |
+| `startTime` | integer | Front-history start as an integer timestamp; observed values are consistent with Unix milliseconds. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `usage[]`
 
-API usage counters and expiration. Broad-export records: 17.
+API usage counters and expiration.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `DELETE - /v1/member/:id` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/auth/logs` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/board/member/:id` | integer | 3/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/board/unread` | integer | 12/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/customFields/:system` | integer | 6/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/friends/` | integer | 13/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/friends/getFrontValues` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/friends/settings` | integer | 13/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/frontHistory/:system` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/frontHistory/member/:id` | integer | 3/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/groups/:system` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/me` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/notes/:system/:member` | integer | 3/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/privacyBuckets` | integer | 12/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/user/:id` | integer | 15/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/user/:id/reports` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `GET - /v1/user/analytics` | integer | 2/17 | Per-route usage counter; method and path form the key. |
-| `PATCH - /v1/customField/order` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `PATCH - /v1/customFront/:id` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `PATCH - /v1/group/:id` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `PATCH - /v1/group/members` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `PATCH - /v1/member/:id` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `PATCH - /v1/privacyBucket/assignfriends` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `PATCH - /v1/privacyBucket/order` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `PATCH - /v1/privacyBucket/setbuckets` | integer | 2/17 | Per-route usage counter; method and path form the key. |
-| `PATCH - /v1/user/:id` | integer | 4/17 | Per-route usage counter; method and path form the key. |
-| `POST - /v1/board/:id?` | integer | 2/17 | Per-route usage counter; method and path form the key. |
-| `POST - /v1/customFront/:id?` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `POST - /v1/member/:id?` | integer | 2/17 | Per-route usage counter; method and path form the key. |
-| `POST - /v1/note/:id?` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `POST - /v1/privacyBucket/:id?` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `POST - /v1/user/:id/export` | integer | 3/17 | Per-route usage counter; method and path form the key. |
-| `POST - /v2/group/:id?` | integer | 1/17 | Per-route usage counter; method and path form the key. |
-| `_id` | string | 17/17 | Record identifier within its collection. |
-| `expireAt` | string | 17/17 | Usage-record expiration string. |
-| `uid` | string | 17/17 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `DELETE - /v1/member/:id` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/auth/logs` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/board/member/:id` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/board/unread` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/customFields/:system` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/friends/` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/friends/getFrontValues` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/friends/settings` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/frontHistory/:system` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/frontHistory/member/:id` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/groups/:system` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/me` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/notes/:system/:member` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/privacyBuckets` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/user/:id` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/user/:id/reports` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `GET - /v1/user/analytics` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `PATCH - /v1/customField/order` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `PATCH - /v1/customFront/:id` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `PATCH - /v1/group/:id` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `PATCH - /v1/group/members` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `PATCH - /v1/member/:id` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `PATCH - /v1/privacyBucket/assignfriends` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `PATCH - /v1/privacyBucket/order` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `PATCH - /v1/privacyBucket/setbuckets` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `PATCH - /v1/user/:id` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `POST - /v1/board/:id?` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `POST - /v1/customFront/:id?` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `POST - /v1/member/:id?` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `POST - /v1/note/:id?` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `POST - /v1/privacyBucket/:id?` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `POST - /v1/user/:id/export` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `POST - /v2/group/:id?` | integer | Per-route usage counter; method and path form the key. Not present on every record. |
+| `_id` | string | Record identifier within its collection. |
+| `expireAt` | string | Usage-record expiration string. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ### `frontStatuses[]`
 
-Custom-front definitions. Broad-export records: 1.
+Custom-front definitions.
 
-| Field | Observed JSON types | Broad presence | Meaning / limit |
-| --- | --- | ---: | --- |
-| `_id` | string | 1/1 | Record identifier within its collection. |
-| `avatarUrl` | string | 1/1 | Avatar URL reference. |
-| `avatarUuid` | string | 1/1 | Avatar identifier/reference, not embedded image bytes. |
-| `buckets` | array | 1/1 | References to privacy-bucket records. Visibility/audience association, not an edit-permission list. |
-| `color` | string | 1/1 | Display color string; preserve its observed representation. |
-| `desc` | string | 1/1 | Description text. |
-| `frame` | object | 1/1 | Avatar decoration/frame object; often empty. |
-| `lastOperationTime` | integer | 1/1 | Last-operation integer timestamp. |
-| `name` | string | 1/1 | Display label. |
-| `preventTrusted` | boolean | 1/1 | Legacy trusted-audience privacy flag; exact interaction requires the SP behavior contract. |
-| `preventsFrontNotifs` | boolean | 1/1 | Front-notification suppression flag. |
-| `private` | boolean | 1/1 | Legacy privacy flag; exact interaction with buckets requires the SP behavior contract. |
-| `supportDescMarkdown` | boolean | 1/1 | Markdown flag for a description. |
-| `uid` | string | 1/1 | Owning user/system identifier where used as ownership; compare the collection context. |
+| Field | Observed JSON types | Meaning / limit |
+| --- | --- | --- |
+| `_id` | string | Record identifier within its collection. |
+| `avatarUrl` | string | Avatar URL reference. |
+| `avatarUuid` | string | Avatar identifier/reference, not embedded image bytes. |
+| `buckets` | array | References to privacy-bucket records. Visibility/audience association, not an edit-permission list. |
+| `color` | string | Display color string; preserve its observed representation. |
+| `desc` | string | Description text. |
+| `frame` | object | Avatar decoration/frame object; often empty. |
+| `lastOperationTime` | integer | Last-operation integer timestamp. |
+| `name` | string | Display label. |
+| `preventTrusted` | boolean | Legacy trusted-audience privacy flag; exact interaction requires the SP behavior contract. |
+| `preventsFrontNotifs` | boolean | Front-notification suppression flag. |
+| `private` | boolean | Legacy privacy flag; exact interaction with buckets requires the SP behavior contract. |
+| `supportDescMarkdown` | boolean | Markdown flag for a description. |
+| `uid` | string | Owning user/system identifier where used as ownership; compare the collection context. |
 
 ## 5. Nested records and key relationships
 
-- `members[].info` is an object mapping a custom-field identifier to its value. All seven distinct value keys in the broad export resolve to `customFields[]._id`. Values in the supplied specimens are strings. Do not replace value keys with field names.
+- `members[].info` is an object mapping a custom-field identifier to its value. Every observed `members[].info` key resolves to `customFields[]._id`. Values in the supplied specimens are strings. Do not replace value keys with field names.
 - `users[].fields` is a legacy object keyed by field identifiers. Its definition records contain `name`, `order`, `private`, `preventTrusted`, and `type`. In the broad export its keys correspond to `customFields[].oid`, while member values use the migrated `_id`. Retain this alias relationship when analyzing historical files; do not emit duplicate definitions as independent fields.
 - `members[].frame` is often empty. Observed non-empty frame properties across members/custom fronts are `bgShape`, `bgClip`, `bgStartColor`, and `bgEndColor`; values are strings. This does not establish the complete frame schema.
 - `private[].defaultPrivacySettings` has `members`, `groups`, `customFronts`, and `customFields` arrays. These are visibility settings, not edit-authority roles.
@@ -521,7 +521,7 @@ Custom-front definitions. Broad-export records: 1.
 - `groups[].members[]` references member `_id`. A member may appear in several groups while retaining one member record.
 - `notes[].member` references a member `_id`; title/body use `title` and `note`, not PB `body`.
 - `frontHistory[].member` references a member `_id` when `custom` is false, or a `frontStatuses` record when `custom` is true. `customStatus` is separate text.
-- `frontHistory[].startTime` and optional `endTime` are integer millisecond timestamps in the reference output. Both supplied direct-export specimens omit `endTime` on two current rows; they do not use JSON null there.
+- `frontHistory[].startTime` and optional `endTime` are integer millisecond timestamps in the reference output. Both supplied direct-export specimens omit `endTime` on current rows; they do not use JSON null there.
 - One SP front-history row identifies one participant. Several concurrent rows represent co-fronting. A PB event with multiple `memberIds` requires several SP rows if that mapping is approved.
 - `buckets[]` references privacy-bucket `_id` on members and, in the broad specimen, custom fields, groups, custom fronts, and friends. Bucket membership concerns sharing audiences. It does not establish read/create/update/delete permission mappings.
 
@@ -531,7 +531,7 @@ The broad direct export resolves group member references, note owners, member bu
 
 The existing eight-collection synthetic file contains one front-history reference to `synthetic-member-deleted-0099`, which has no member record. Treat this as an explicit deleted-member test case rather than a clean-reference guarantee. It has a valid custom-front reference as well.
 
-The breakout sources are not required to resolve all history references to their current 49 members. Deleted or absent historical members are a condition for an importer to report or handle, not permission to invent real people.
+The breakout sources are not required to resolve all history references to their current member set. Deleted or absent historical members are a condition for an importer to report or handle, not permission to invent real people.
 
 ## 6. What the specimens establish, and what remains unknown
 
@@ -589,8 +589,6 @@ This output is a reference dataset, not an implementation of the shared model-fe
 
 ## 9. Verification
 
-The accompanying `source-inventory.json` records source hashes, sizes, collection counts, observed field types/presence, generated counts, and validation results without personal record values.
-
 Checks performed:
 
 - Every generated root collection is an array and every generated record has a non-empty unique `_id` within its collection.
@@ -600,7 +598,6 @@ Checks performed:
 - The clean reference has zero validation errors.
 - The negative fixture produces exactly one unknown front-history participant error.
 - Rebuilding these artifacts produces byte-identical reference JSON.
-- Source-file hashes remain unchanged.
 
 No repository tests or actual application import were run: the current generator repository and running importer were not supplied with these four artifacts.
 
@@ -957,12 +954,3 @@ These paths describe the direct-export and synthetic specimens. Dynamic identifi
 | `$.users[].username` | string |
 | `$.verifiedKeys` | array |
 | `$.views` | array |
-
-## Appendix B. Source hashes
-
-| Source | SHA-256 |
-| --- | --- |
-| `export_bVP6Jt40jqYWC2tfp54TZlg0sqq2.json` | `49549aba788170491927c962dc66a781389169966d12d9f188b6a60fc00ee5d2` |
-| `simplyplural-official.json` | `33e63c9ab9dc617c88ff8a5e10698c4cf09c4f4e909cda30a727ae0e54578538` |
-| `sp_export.zip` | `4d28e6d52c032e19af7ed95516830e563ad1974c2512aff07452aec7f7808091` |
-| `sp.zip` | `9c9067108f6327608e97e6acd5bc013619516fc0f716f86df0f45a372abf0491` |
