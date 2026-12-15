@@ -1,0 +1,265 @@
+{
+  "account": {
+    "config": {
+      "avatar-width": 64,
+      "avatar-height": 64,
+      "avatar": "solid"
+    },
+    "accountId": "account-010",
+    "displayName": "Example 10",
+    "email": "example-10@pluralbridge.org",
+    "status": "Active",
+    "username": "example-10",
+    "members": [
+      {
+        "memberId": "member-001",
+        "color": "#69d563",
+        "description": "Synthetic household member A.",
+        "displayName": "A",
+        "isArchived": false,
+        "pronouns": "she/her",
+        "fieldIds": [],
+        "noteIds": [
+          "note-001"
+        ],
+        "fronting": true
+      },
+      {
+        "memberId": "member-002",
+        "color": "#4a90e2",
+        "description": "Synthetic household member E.",
+        "displayName": "E",
+        "isArchived": false,
+        "pronouns": "they/them",
+        "fieldIds": [],
+        "noteIds": [],
+        "fronting": false
+      },
+      {
+        "memberId": "member-003",
+        "color": "#f5a623",
+        "description": "Synthetic household member I.",
+        "displayName": "I",
+        "isArchived": false,
+        "pronouns": "she/they",
+        "fieldIds": [],
+        "noteIds": [],
+        "fronting": false
+      },
+      {
+        "memberId": "member-004",
+        "color": "#7ed321",
+        "description": "Synthetic household member O.",
+        "displayName": "O",
+        "isArchived": false,
+        "pronouns": "he/they",
+        "fieldIds": [],
+        "noteIds": [],
+        "fronting": false
+      },
+      {
+        "memberId": "member-005",
+        "color": "#bd10e0",
+        "description": "Synthetic member in The Harbor.",
+        "displayName": "W",
+        "isArchived": false,
+        "pronouns": "they/them",
+        "fieldIds": [],
+        "noteIds": [],
+        "fronting": false
+      },
+      {
+        "memberId": "member-006",
+        "color": "#50e3c2",
+        "description": "Synthetic member in Main House.",
+        "displayName": "X",
+        "isArchived": false,
+        "pronouns": "she/her",
+        "fieldIds": [],
+        "noteIds": [],
+        "fronting": false
+      },
+      {
+        "memberId": "member-007",
+        "color": "#b8e986",
+        "description": "Synthetic member in The Harbor.",
+        "displayName": "Y",
+        "isArchived": false,
+        "pronouns": "he/him",
+        "fieldIds": [],
+        "noteIds": [],
+        "fronting": false
+      },
+      {
+        "memberId": "member-008",
+        "color": "#9013fe",
+        "description": "Synthetic member in Main House.",
+        "displayName": "Z",
+        "isArchived": false,
+        "pronouns": "they/them",
+        "fieldIds": [],
+        "noteIds": [],
+        "fronting": false
+      }
+    ],
+    "notes": [
+      {
+        "noteId": "note-001",
+        "body": "Synthetic account-level note for Group Collection of Systems.",
+        "supportsMarkdown": true,
+        "title": "Example 10 note",
+        "visibility": {
+          "mode": "inherit"
+        },
+        "permissions": {
+          "mode": "inherit"
+        }
+      }
+    ],
+    "anchors": [
+      {
+        "anchorId": "system-001",
+        "objectType": "system",
+        "color": "#8367ea",
+        "description": "Synthetic system contained within the Household group.",
+        "name": "The Harbor"
+      },
+      {
+        "anchorId": "system-002",
+        "objectType": "system",
+        "color": "#4a90e2",
+        "description": "Second synthetic system contained within the Household group.",
+        "name": "Main House"
+      },
+      {
+        "anchorId": "group-001",
+        "objectType": "group",
+        "color": "#cccccc",
+        "description": "Top-level account group containing two systems.",
+        "name": "Household"
+      }
+    ],
+    "tree": [
+      {
+        "anchorId": "group-001",
+        "members": [
+          {
+            "memberId": "member-001",
+            "visibility": {
+              "mode": "inherit"
+            },
+            "permissions": {
+              "mode": "inherit"
+            }
+          },
+          {
+            "memberId": "member-002",
+            "visibility": {
+              "mode": "inherit"
+            },
+            "permissions": {
+              "mode": "inherit"
+            }
+          },
+          {
+            "memberId": "member-003",
+            "visibility": {
+              "mode": "inherit"
+            },
+            "permissions": {
+              "mode": "inherit"
+            }
+          },
+          {
+            "memberId": "member-004",
+            "visibility": {
+              "mode": "inherit"
+            },
+            "permissions": {
+              "mode": "inherit"
+            }
+          }
+        ],
+        "children": [
+          {
+            "anchorId": "system-001",
+            "members": [
+              {
+                "memberId": "member-005",
+                "visibility": {
+                  "mode": "inherit"
+                },
+                "permissions": {
+                  "mode": "inherit"
+                }
+              },
+              {
+                "memberId": "member-007",
+                "visibility": {
+                  "mode": "inherit"
+                },
+                "permissions": {
+                  "mode": "inherit"
+                }
+              }
+            ],
+            "children": []
+          },
+          {
+            "anchorId": "system-002",
+            "members": [
+              {
+                "memberId": "member-006",
+                "visibility": {
+                  "mode": "inherit"
+                },
+                "permissions": {
+                  "mode": "inherit"
+                }
+              },
+              {
+                "memberId": "member-008",
+                "visibility": {
+                  "mode": "inherit"
+                },
+                "permissions": {
+                  "mode": "inherit"
+                }
+              }
+            ],
+            "children": []
+          }
+        ]
+      }
+    ],
+    "frontHistory": [
+      {
+        "endedAt": null,
+        "frontHistoryId": "front-001",
+        "isLive": true,
+        "memberIds": [
+          "member-001"
+        ],
+        "startedAt": "2026-01-01T12:00:00Z",
+        "status": null
+      }
+    ]
+  },
+  "audit": {
+    "createdAt": "2026-01-01T00:00:00Z",
+    "updatedAt": "2026-01-01T00:00:00Z"
+  },
+  "pluralBridgeExport": {
+    "exampleId": "example-010",
+    "exampleName": "Top-Level Group Containing Systems",
+    "exportKind": "self-contained-pluralbridge-example",
+    "exportVersion": "0.1-draft",
+    "modelingNote": "Synthetic PluralBridge example where the Household Group is the tree root and contains two Systems. This example has no relationship rows."
+  },
+  "provenance": {
+    "lossyMappings": [],
+    "source": "synthetic",
+    "sourceGenerator": "plural-synthetic",
+    "sourceIdsPreserved": true
+  }
+}

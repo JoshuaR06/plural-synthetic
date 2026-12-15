@@ -1,22 +1,55 @@
 #!/usr/bin/env python3
 """Deterministic synthetic plural-system export generator.
 
-One fictional System ("Aurora") is defined once below and emitted in every shape an
-importer needs to be tested against:
+This file is Joshua's generation workflow. A second entry point,
+gen-import-engine.py, reads a model-feed file and does not call this script.
 
-  out/pluralbridge/               PluralBridge per-collection folder ({exists,id,content} wrapped)
-  out/pluralbridge-export.zip     the same folder, zipped
-  out/simplyplural-official.json  the official Simply Plural single-file export (unwrapped, _id)
-  out/avatars.zip                 tiny solid-colour PNGs named <memberId>.png
-  out/edge/                       deliberately off-spec variants (see EDGE CASES)
+generate.py writes two independent products into `--out`:
 
-Everything is fictional, every id is `synthetic-*`, and output is byte-identical run to run
-(fixed timestamps, sorted keys, fixed zip dates), so fixtures can be committed and diffed.
+  Aurora, defined in this file, is one fictional Simply Plural system:
+    out/pluralbridge/               PluralBridge per-collection folder ({exists,id,content} wrapped)
+    out/pluralbridge-export.zip     the same folder, zipped
+    out/simplyplural-official.json  the official Simply Plural single-file export (unwrapped, _id)
+    out/avatars.zip                 tiny solid-colour PNGs named <memberId>.png
+    out/edge/                       deliberately off-spec variants (see EDGE CASES)
+
+  The twelve canonical PluralBridge examples are a different schema. system_models.py
+  defines and assembles them. gen-pluralbridge.py serializes them, writes
+  out/pluralbridge-system-models/, compares fixtures, and can refresh sample-output.
+  Those files are not derived from Aurora. They must not reuse dump() key-sorting
+  or synthetic-* ids. gen-pluralbridge.py is loaded with importlib because the
+  hyphen is not a valid import name.
+
+`python3 generate.py --out DIR` deletes DIR and writes it again. DIR must be a
+new directory, never the fixtures folder. `--sync-system-model-sample-output`
+refreshes only the twelve example JSON files in
+sample-output/pluralbridge-system-models/ and never overwrites example-shape.json.
+
+The feed entry point is:
+
+  python gen-import-engine.py --model <target> --scriptfspec <feed>
+
+It parses the feed into one shared model, resolves repeated member placements,
+generated ranges, and avatar settings, then dispatches:
+
+  pluralbridge   gen-pluralbridge.py    PluralBridge account JSON and PNG files
+  simplyplural   gen-simplyplural.py    Simply Plural direct-export JSON and PNG files
+  pluralport     gen-pluralport.py      OpenPlural 0.1 JSON with avatar bytes inside it
+  pluralkit      gen-pluralkit.py       PluralKit version-2 JSON and PNG sidecars
+
+Each adapter maps that shared model, checks the result, and replaces only its
+own output files. gen-avatars.py builds the PNG bytes those adapters package.
+Lighthouse feed generation is not implemented: the engine prints that and exits 2.
+
+Everything is fictional. Aurora ids are `synthetic-*`. System-model examples use
+PluralBridge id style and declare themselves synthetic in the export header.
+Output is byte-identical run to run (fixed timestamps, insertion-order canonical
+models, sorted-key Aurora/edge JSON, fixed zip dates), so fixtures can be
+committed and diffed.
 
 Standard library only. Usage:  python3 generate.py [--out DIR]
 """
-import argparse, json, os, shutil, struct, zipfile, zlib
-from pathlib import Path
+import argparse, importlib.util, json, os, shutil, struct, zipfile, zlib
 from datetime import datetime, timezone
 
 BASE_EPOCH = 1756000000  # fixed, so output never depends on the clock
@@ -146,25 +179,27 @@ NOTES = {
         "date": MS(1, 15), "supportMarkdown": False})],
 }
 
+# Halcyon (0004) is archived and has no avatar on purpose.
 AVATAR_COLOURS = {"synthetic-member-0001": (124, 92, 191), "synthetic-member-0002": (217, 72, 43),
                   "synthetic-member-0003": (43, 140, 107), "synthetic-member-0005": (232, 161, 60)}
 
-SYSTEM_MODEL_FIXTURE_NAMES = [
-    "example-001-simple-single-system.json",
-    "example-002-multiple-top-level-systems.json",
-    "example-003-parent-child-system.json",
-    "example-004-sibling-systems.json",
-    "example-005-related-systems.json",
-    "example-006-subsystem.json",
-    "example-007-evolving-uncertain-relationship.json",
-    "example-008-archived-system.json",
-    "example-009-non-tree-graph.json",
-]
+def _load_gen_pluralbridge():
+    """Load gen-pluralbridge.py. A hyphen is not a valid Python import name."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gen-pluralbridge.py")
+    spec = importlib.util.spec_from_file_location("gen_pluralbridge", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+# Canonical-model writers. Importing this module does not generate; emit_system_models does.
+gen_pluralbridge = _load_gen_pluralbridge()
+dump_system_model = gen_pluralbridge.dump_system_model
+generate_system_models = gen_pluralbridge.generate_system_models
 
 # ---------------------------------------------------------------- shapes
 
 def wrap(recs):
-    """PluralBridge record wrapping."""
+    """PluralBridge per-collection wrapping for Aurora records."""
     return [{"exists": True, "id": rid, "content": c} for rid, c in recs]
 
 def unwrap(recs):
@@ -172,9 +207,11 @@ def unwrap(recs):
     return [dict(c, _id=rid) for rid, c in recs]
 
 def dump(obj):
+    """Sorted-key JSON for Aurora, zip, and edge files. Do not use for canonical models."""
     return json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 def pluralbridge_files():
+    """Aurora as a PluralBridge collection folder. Includes privacy buckets; canonical models do not."""
     files = {
         "me.json": {"exists": True, "id": SYSTEM_ID, "content": ME},
         "members.json": wrap(MEMBERS),
@@ -192,6 +229,7 @@ def pluralbridge_files():
     return files
 
 def simplyplural_official():
+    """Aurora as one official Simply Plural single-file export."""
     return {
         "users": [dict(ME, _id=SYSTEM_ID)],
         "members": unwrap(MEMBERS),
@@ -204,6 +242,7 @@ def simplyplural_official():
     }
 
 def iso(ms):
+    """UTC timestamp with millisecond zeros. Edge files use this instead of epoch milliseconds."""
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 # EDGE CASES: variants no real SP export is known to produce, but that a robust importer
@@ -227,6 +266,7 @@ def edge_variants():
 # ---------------------------------------------------------------- output
 
 def png(rgb, size=64):
+    """Square 8-bit RGB PNG for Aurora's avatars.zip. Feed imports use gen-avatars.py instead."""
     raw = b"".join(b"\x00" + bytes(rgb) * size for _ in range(size))
     def chunk(tag, data):
         body = tag + data
@@ -235,46 +275,24 @@ def png(rgb, size=64):
             + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 def write_zip(path, entries):
+    """Zip entries in sorted name order with ZIP_DATE, so the archive bytes do not follow the clock."""
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for name in sorted(entries):
             info = zipfile.ZipInfo(name, date_time=ZIP_DATE)
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, entries[name])
 
-def read_system_model_fixtures(repo_root):
-    """Read the canonical PluralBridge system-model fixtures from fixtures/."""
-    fixtures_root = Path(repo_root) / "fixtures" / "pluralbridge-system-models"
-    fixtures = {}
-    for name in SYSTEM_MODEL_FIXTURE_NAMES:
-        full_path = fixtures_root / name
-        text = full_path.read_text(encoding="utf-8")
-        obj = json.loads(text)
-        expected_example_id = name.split("-", 2)[0] + "-" + name.split("-", 2)[1]
-        assert obj["pluralBridgeExport"]["exampleId"] == expected_example_id, name
-        fixtures[name] = obj
-    return fixtures
-
-def write_system_model_fixtures(out, fixtures):
-    """Write system-model fixtures under <out>/pluralbridge-system-models/."""
-    target = Path(out) / "pluralbridge-system-models"
-    target.mkdir(parents=True, exist_ok=True)
-    for name, obj in fixtures.items():
-        (target / name).write_text(dump(obj), encoding="utf-8")
-
-def sync_system_model_sample_output(repo_root, fixtures):
-    """Refresh sample-output/pluralbridge-system-models from canonical fixtures."""
-    target = Path(repo_root) / "sample-output" / "pluralbridge-system-models"
-    target.mkdir(parents=True, exist_ok=True)
-    for name, obj in fixtures.items():
-        (target / name).write_text(dump(obj), encoding="utf-8")
-
 def check(out):
-    """Every id synthetic, every file parses, every reference resolvable or deliberately not."""
+    """Aurora/edge sanity: parse JSON, keep synthetic-* ids, preserve known dangling refs.
+
+    The deleted-member front-history id is required, not an accident. Open fronts are
+    entries with no endTime. Canonical-model checks live in gen-pluralbridge.py.
+    """
     ids = set()
     for root, _, names in os.walk(out):
         for n in names:
             if n.endswith(".json"):
-                json.load(open(os.path.join(root, n)))
+                json.load(open(os.path.join(root, n), encoding="utf-8"))
     member_ids = {rid for rid, _ in MEMBERS} | {rid for rid, _ in CUSTOM_FRONTS}
     dangling = [e["member"] for _, e in FRONT_HISTORY if e["member"] not in member_ids]
     assert dangling == ["synthetic-member-deleted-0099"], dangling
@@ -284,62 +302,41 @@ def check(out):
         ids |= {rid for rid, _ in recs}
     assert all(i.startswith("synthetic-") for i in ids), "non-synthetic id"
 
-SYSTEM_MODEL_EXPORT_KIND = "self-contained-pluralbridge-example"
-
-def check_system_model_fixtures(repo_root, out):
-    """PluralBridge fixtures keep their own id style, so instead of the synthetic- prefix each file
-    must declare itself synthetic in its header. Every fixture must be listed (nothing unchecked can
-    slip in), and the committed sample-output mirror must match the canonical files."""
-    src = Path(repo_root) / "fixtures" / "pluralbridge-system-models"
-    mirror = Path(repo_root) / "sample-output" / "pluralbridge-system-models"
-    # Exact inventory of BOTH folders, every file at any depth: an unlisted file (any name, case or
-    # subfolder) would otherwise ship unchecked.
-    expected = set(SYSTEM_MODEL_FIXTURE_NAMES)
-    for folder, docs in ((src, {"README.md", "System Model Minimum Base.txt"}), (mirror, {"README.md"})):
-        found = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
-        assert found == expected | docs, \
-            f"{folder.relative_to(repo_root)}: unexpected {sorted(found - expected - docs)}, missing {sorted(expected - found)}"
-    for name in SYSTEM_MODEL_FIXTURE_NAMES:
-        generated = (Path(out) / "pluralbridge-system-models" / name).read_text(encoding="utf-8")
-        header = json.loads(generated)["pluralBridgeExport"]
-        assert header.get("exportKind") == SYSTEM_MODEL_EXPORT_KIND, f"{name}: exportKind must be {SYSTEM_MODEL_EXPORT_KIND!r}"
-        assert str(header.get("modelingNote", "")).startswith("Synthetic"), f"{name}: modelingNote must start with 'Synthetic'"
-        # Text comparison on purpose: read_text() normalizes CRLF, so a Windows checkout doesn't fail.
-        committed = mirror / name
-        assert committed.exists() and committed.read_text(encoding="utf-8") == generated, \
-            f"sample-output/pluralbridge-system-models/{name} is stale: run generate.py --sync-system-model-sample-output"
-
 def main():
+    """Wipe --out, emit Aurora formats, emit the twelve models, then run both check suites.
+
+    Future CLI work should keep Aurora and canonical-model writers on their current
+    dump functions, and must not write canonical JSON into fixtures/ from --out.
+    """
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "out"))
     ap.add_argument("--sync-system-model-sample-output", action="store_true",
-                    help="copy PluralBridge system-model fixtures into sample-output/pluralbridge-system-models")
+                    help="write generated PluralBridge system-model JSON into sample-output/pluralbridge-system-models")
     args = ap.parse_args()
     out = args.out
     repo_root = os.path.dirname(os.path.abspath(__file__))
     shutil.rmtree(out, ignore_errors=True)
+    # Aurora formats use dump() (sorted keys). Canonical models use gen-pluralbridge.dump_system_model().
     pb = pluralbridge_files()
     for path, obj in pb.items():
         full = os.path.join(out, "pluralbridge", path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
-        open(full, "w").write(dump(obj))
+        open(full, "w", encoding="utf-8").write(dump(obj))
     write_zip(os.path.join(out, "pluralbridge-export.zip"), {p: dump(o) for p, o in pb.items()})
-    open(os.path.join(out, "simplyplural-official.json"), "w").write(dump(simplyplural_official()))
+    open(os.path.join(out, "simplyplural-official.json"), "w", encoding="utf-8").write(dump(simplyplural_official()))
     write_zip(os.path.join(out, "avatars.zip"),
               {f"{mid}.png": png(rgb) for mid, rgb in AVATAR_COLOURS.items()})
     os.makedirs(os.path.join(out, "edge"))
     for name, obj in edge_variants().items():
-        open(os.path.join(out, "edge", name), "w").write(dump(obj))
-    system_model_fixtures = read_system_model_fixtures(repo_root)
-    write_system_model_fixtures(out, system_model_fixtures)
-    if args.sync_system_model_sample_output:
-        sync_system_model_sample_output(repo_root, system_model_fixtures)
+        open(os.path.join(out, "edge", name), "w", encoding="utf-8").write(dump(obj))
+    system_model_exports = gen_pluralbridge.emit_system_models(
+        repo_root, out, sync_sample_output=args.sync_system_model_sample_output)
     check(out)
-    check_system_model_fixtures(repo_root, out)
+    gen_pluralbridge.check_system_model_fixtures(repo_root, out, system_model_exports)
     print(f"wrote {out}: {len(MEMBERS)} members, {len(GROUPS)} groups (2 nested) + {len(EDGE_GROUPS)} edge groups, "
           f"{len(FRONT_HISTORY)} front entries (2 open, 1 deleted-member), "
           f"{sum(len(v) for v in NOTES.values())} notes, {len(AVATAR_COLOURS)} avatars, 4 edge variants, "
-          f"{len(system_model_fixtures)} system-model fixtures")
+          f"{len(system_model_exports)} system-model configurations")
 
 if __name__ == "__main__":
     main()
