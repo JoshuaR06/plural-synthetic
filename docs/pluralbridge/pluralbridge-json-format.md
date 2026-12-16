@@ -24,7 +24,7 @@ Identifiers and references are scoped to the single account in the document.
 | --- | --- | --- |
 | `accountId` | `account.accountId` | Not referenced by other records in this JSON. |
 | `memberId` | `account.members[].memberId` | Tree member occurrences and `account.frontHistory[].memberIds`. |
-| `noteId` | `account.notes[].noteId` | Member `noteIds` and anchor `noteIds`. |
+| `noteId` | `account.notes[].noteId` | Member `noteIds`. Canonical validation rejects anchor `noteIds`. |
 | `fieldId` | `account.customFields[].fieldId` | Member `fieldIds`, anchor `fieldIds`, and relationship `fieldId`. |
 | `anchorId` | `account.anchors[].anchorId` | Tree nodes, relationship `sourceAnchorId`, and non-null relationship `targetAnchorId`. |
 | `relationshipId` | `account.relationships[].relationshipId` | Not referenced by other records. |
@@ -32,7 +32,7 @@ Identifiers and references are scoped to the single account in the document.
 
 Shared member payload is stored once in `account.members[]`. A tree occurrence references that member and carries occurrence-specific settings.
 
-- `noteIds` associates account-owned notes with a shared member or with a Place, System, or Group anchor. The twelve canonical examples use member `noteIds` only. A feed import may also set anchor `noteIds`. An empty list is omitted.
+- `noteIds` on a shared member associates that member with account notes. There is no `memberNotes` collection. `validate_export` rejects `noteIds` on a System, Place, or Group anchor, so those lists are invalid for the twelve canonical exports. An empty member list is kept. An empty anchor list is omitted. A feed import may still record `noteIds` on the anchor that cited the note; that path checks references and does not call `validate_export`.
 - `fieldIds` associates account-owned custom fields with a member or anchor.
 - Relationship `fieldId` selects the field whose `fieldName` supplies the relationship label.
 - A relationship-label field is not added to an anchor’s `fieldIds` merely to render the relationship.
@@ -144,7 +144,7 @@ One shared record per member. Member-wide payload applies wherever that member a
 | `pronouns` | string | Member pronouns. | Present in 001–011; omitted in 012. |
 | `archivedReason` | string | Explanation of the member’s archived state. | Present only on Example 008 members 003 and 004. |
 
-Generation assigns all notes in each example to `member-001`. That assignment is example data, not a restriction that notes can belong only to the first member.
+Each canonical note is listed on exactly one member through `noteIds`. A second member listing the same note, a note with no member, or a `noteIds` entry that does not name a note in `account.notes` fails validation. Examples 001, 010, and 011 assign `note-001` to `member-001`. Example 002 assigns it to `member-003`. Examples 003–005 and 007–008 assign `note-001` to `member-001` and `note-002` to `member-003`. Example 006 assigns `note-001` to `member-001` and `note-002` to `member-004`. Example 009 assigns `note-001` to `member-001`, `note-002` to `member-003`, and `note-003` to `member-004`. Example 012 has no notes. That assignment is example data, not a restriction that notes can belong only to the first member.
 
 In Examples 001–011, current fronting is derived from events where `endedAt` is `null` and `isLive` is `true`. Example 012 explicitly sets every member’s `fronting` to `false` without generating front-history events.
 
@@ -154,7 +154,7 @@ Shared member records do not currently carry `visibility` or `permissions`; thos
 
 **Path:** `$.account.notes[]`
 
-Account-owned note records. A member’s `noteIds`, or an anchor’s `noteIds`, associates notes with that record. The twelve canonical examples associate notes with members. Feed imports can also associate a note with the Place, System, or Group that cited it. That anchor association is not copied onto the members placed inside the anchor.
+Account note records. Ownership is the member `noteIds` list. The twelve canonical examples do not put `noteIds` on anchors, and `validate_export` rejects that list. Feed imports can still record a note on the Place, System, or Group that cited it. That anchor list is not copied onto the members placed inside the anchor.
 
 ```json
 {
@@ -182,7 +182,7 @@ Account-owned note records. A member’s `noteIds`, or an anchor’s `noteIds`, 
 | `isArchived` | boolean | Note archive flag, independent of anchor archive state. | Present on both Example 008 notes; omitted elsewhere. |
 | `tags` | array of string | Extensible descriptive labels. | Example 008 note 002 has `historical-note`; omitted elsewhere. |
 
-The twelve examples do not put `noteIds` on anchors. Historical wording inside existing note bodies does not change the association established by `noteIds`.
+Note titles and bodies describe the subject of the note. Ownership is the member `noteIds` list.
 
 ## Custom fields
 
@@ -292,7 +292,7 @@ Place example:
 | `color` | string | Anchor color. Observed form: hexadecimal color. | Present in 001–011; omitted in 012. |
 | `description` | string | Anchor description. | Present in 001–011; omitted in 012. |
 | `fieldIds` | array of string | References to ordinary custom fields associated with this anchor. | Present on some System anchors when non-empty. Omitted otherwise in these examples. |
-| `noteIds` | array of string | References to account notes associated with this Place, System, or Group. | Omitted when empty. Absent from the twelve canonical examples. Present on a feed-import anchor when that anchor cites one or more notes. |
+| `noteIds` | array of string | Anchor note list. Invalid on the twelve canonical exports: `validate_export` rejects it. | Omitted when empty. A feed import may still write it on the anchor that cited the note. |
 | `isArchived` | boolean | Archive flag for this anchor. Independent of the `archived` relationship label and other records’ archive flags. | Present on both Systems and both Groups in Example 008. |
 | `status` | string | System lifecycle state. Observed values: `active`, `archived`. | Present on Example 008 Systems only. |
 | `archivedAt` | string | Archive timestamp. Observed form: UTC timestamp ending in `Z`. | Present on Example 008 Old Map only. |

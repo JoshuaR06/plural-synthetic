@@ -176,7 +176,7 @@ reference and not a thirteenth canonical model.
 
 Shared members and anchors live in account-level peer collections. Tree nodes reference anchors;
 member occurrences reference shared members. Nesting is containment; array order is display
-order. Notes belong to members through `noteIds`; fields are associated through `fieldIds`.
+order. Notes belong to members through `account.members[].noteIds`. These twelve exports do not include a `memberNotes` collection. `validate_export` rejects `noteIds` on a System, Place, or Group anchor. Fields are associated through `fieldIds`.
 Directed structure uses `account.relationships` (`sourceAnchorId`, `fieldId`, `targetAnchorId`).
 The label comes from the referenced custom field's `fieldName`. Reverse direction is a separate
 row. A null target is literal JSON `null`. Display combines labels for the same source/target and
@@ -229,7 +229,20 @@ Littles            Wren
 deleted before the export, and two members who are fronting right now (open entries with a
 start time and no end time).
 
-**Notes**: two notes, one with an empty title.
+**Notes**: four notes. Nova (`synthetic-member-0001`) owns three. Ember (`synthetic-member-0002`) owns one. The owner is the Note’s `member` field. A filename or the order of the files does not assign an owner.
+
+| File | ID | Owner | Title | `color` | `date` | `lastOperationTime` | `supportMarkdown` |
+|---|---|---|---|---|---|---|---|
+| `notes/1.json` | `synthetic-note-0001` | Nova | Synthetic note | `#7C5CBF` | `1756072000000` | `1756075600000` | `true` |
+| `notes/2.json` | `synthetic-note-0002` | Ember | empty string | `#D9482B` | `1756140400000` | `1756144000000` | `false` |
+| `notes/3.json` | `synthetic-note-0003` | Nova | Literal markdown | `#3D7EA6` | `1756208800000` | `1756216000000` | `false` |
+| `notes/4.json` | `synthetic-note-0004` | Nova | Unspecified markdown | `#C47B2B` | `1756288000000` | `1756291600000` | `null` |
+
+`synthetic-note-0001` is formatted Markdown: a heading, bold, italic, and a list. `synthetic-note-0003` keeps those markers as literal text. An empty title is a valid string. `supportMarkdown` is `true`, `false`, or JSON `null`. `color`, `date`, and `lastOperationTime` use those source field names. `date` is the creation timestamp and `lastOperationTime` is later.
+
+`simplyplural-official.json` stores the same four records in one `notes` array. Each record uses `_id`. The PluralBridge folder stores one wrapped record per `notes/N.json` file, as `{exists, id, content}`. Aside from that wrapper, the ID, `member`, title, body, color, timestamps, and Markdown flag match. `pluralbridge-export.zip` stores those same collection bytes, including `manifest.json` at the folder root.
+
+`manifest.json` has a `files` array with one entry per Notes file. `filename` is the relative path, such as `notes/1.json`. `member_id` is copied from the Note’s `member` field. `note_count` is the number of Notes in that file. Every Notes file belongs to exactly one member. A second run writes the same JSON and the same zip bytes.
 
 ## Edge cases, and why each one is there
 

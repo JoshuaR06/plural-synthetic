@@ -22,7 +22,22 @@ from collections import OrderedDict, defaultdict
 EXPORT_VERSION = "0.1-draft"
 EXPORT_KIND = "self-contained-pluralbridge-example"
 SOURCE_GENERATOR = "plural-synthetic"
-NOTE_ASSIGNEE = "member-001"  # every noteId in an example is assigned to this shared member
+# noteId -> memberId. Each note has one member owner. Notes stay in account.notes.
+# Example 012 has no notes. Anchors do not own notes.
+NOTE_OWNERS = {
+    "example-001": {"note-001": "member-001"},
+    "example-002": {"note-001": "member-003"},
+    "example-003": {"note-001": "member-001", "note-002": "member-003"},
+    "example-004": {"note-001": "member-001", "note-002": "member-003"},
+    "example-005": {"note-001": "member-001", "note-002": "member-003"},
+    "example-006": {"note-001": "member-001", "note-002": "member-004"},
+    "example-007": {"note-001": "member-001", "note-002": "member-003"},
+    "example-008": {"note-001": "member-001", "note-002": "member-003"},
+    "example-009": {"note-001": "member-001", "note-002": "member-003", "note-003": "member-004"},
+    "example-010": {"note-001": "member-001"},
+    "example-011": {"note-001": "member-001"},
+    "example-012": {},
+}
 
 # Roles that describe topology structure. Any other linkRole becomes a tag on
 # the corresponding serialized record (member occurrence, group, note, or front).
@@ -331,8 +346,8 @@ def assemble(spec):
     unplaced systems become top-level roots. Custom fields listed as
     defined-in-system are the only fields copied onto `anchor.fieldIds`.
 
-    Shared members currently receive empty fieldIds. All notes in a spec are
-    assigned to NOTE_ASSIGNEE. Fronting is derived from current front-history
+    Shared members currently receive empty fieldIds. Note ownership is
+    NOTE_OWNERS: each noteId is listed on exactly one member. Fronting is derived from current front-history
     events unless `explicit_fronting` is present (Example 12). Empty optional
     collections are omitted; members, anchors, and tree are always emitted.
     """
@@ -422,19 +437,28 @@ def assemble(spec):
 
     explicit_fronting = spec.get("explicit_fronting")
     derived_fronting = _current_fronting_ids(front_history)
+    example_id = spec["example_id"]
+    owners = NOTE_OWNERS[example_id]
     note_ids = [rec["noteId"] for rec in notes]
+    assert set(owners) == set(note_ids), f"{example_id}: note owners {sorted(owners)} != notes {note_ids}"
+    assert len(owners) == len(note_ids), f"{example_id}: duplicate note id"
+    member_ids = [rec["memberId"] for rec in spec.get("members", [])]
+    for nid, owner in owners.items():
+        assert owner in member_ids, f"{example_id}: note {nid} owner {owner} is not a member"
+    notes_by_member = {mid: [] for mid in member_ids}
+    for nid in note_ids:
+        notes_by_member[owners[nid]].append(nid)
     shared_members = []
     for rec in spec.get("members", []):
         mid = rec["memberId"]
         if explicit_fronting is not None:
             # Presence of the map is the override. Every member must be listed, including False.
-            assert mid in explicit_fronting, f"{spec['example_id']}: explicit_fronting missing {mid}"
+            assert mid in explicit_fronting, f"{example_id}: explicit_fronting missing {mid}"
             fronting = explicit_fronting[mid]
         else:
             fronting = mid in derived_fronting
-        assigned_notes = note_ids if mid == NOTE_ASSIGNEE else []
         # Shared members keep empty fieldIds; inherit settings are not applied here.
-        shared_members.append(_shape_member(rec, [], assigned_notes, fronting))
+        shared_members.append(_shape_member(rec, [], notes_by_member[mid], fronting))
 
     shaped_notes = []
     for rec in notes:
@@ -549,8 +573,8 @@ def spec_001():
             (harbor, "group", "group-002", "system", harbor, 2),
             (harbor, "group", "group-003", "group", "group-002", 1),
         ],
-        "notes": [note_rec("note-001", "System note",
-                           "Synthetic note attached to the single System context.")],
+        "notes": [note_rec("note-001", "Harbor note",
+                           "Synthetic note about the single System context.")],
         "front_history": [
             front_rec("front-001", ["member-001"], "2026-01-01T12:00:00Z",
                       "2026-01-01T13:00:00Z", False, None),
@@ -668,8 +692,8 @@ def spec_003():
             (main, "system", workshop, "system", main, 2),
         ],
         "notes": [
-            note_rec("note-001", "Main House note", "Synthetic note attached to the parent System context."),
-            note_rec("note-002", "Workshop note", "Synthetic note attached to the child System context."),
+            note_rec("note-001", "Main House note", "Synthetic note about the parent System context."),
+            note_rec("note-002", "Workshop note", "Synthetic note about the child System context."),
         ],
         "front_history": [
             front_rec("front-001", ["member-001"], "2026-01-01T12:00:00Z",
@@ -733,8 +757,8 @@ def spec_004():
             (day, "group", "group-001", "system", day, 1),
         ],
         "notes": [
-            note_rec("note-001", "Day Team note", "Synthetic note attached to the Day Team System context."),
-            note_rec("note-002", "Night Team note", "Synthetic note attached to the Night Team System context."),
+            note_rec("note-001", "Day Team note", "Synthetic note about the Day Team System context."),
+            note_rec("note-002", "Night Team note", "Synthetic note about the Night Team System context."),
         ],
         "front_history": [
             front_rec("front-001", ["member-001", "member-002"], "2026-01-01T12:00:00Z",
@@ -805,9 +829,9 @@ def spec_005():
             (harbor, "group", "group-001", "system", harbor, 1),
         ],
         "notes": [
-            note_rec("note-001", "Harbor note", "Synthetic note attached to The Harbor."),
+            note_rec("note-001", "Harbor note", "Synthetic note about The Harbor."),
             note_rec("note-002", "Archive note",
-                     "Synthetic note attached to The Archive. This note records that The Archive "
+                     "Synthetic note about The Archive. This note records that The Archive "
                      "is related to The Harbor without being its parent or child."),
         ],
         "front_history": [
@@ -881,7 +905,7 @@ def spec_006():
             (harbor, "place", "place-001", "system", harbor, 2),
         ],
         "notes": [
-            note_rec("note-001", "Harbor note", "Synthetic note attached to The Harbor."),
+            note_rec("note-001", "Harbor note", "Synthetic note about The Harbor."),
             note_rec("note-002", "Place note",
                      "Morgan's Room is modeled as a Place inside The Harbor, with its own members."),
         ],
@@ -949,7 +973,7 @@ def spec_007():
             (harbor, "group", "group-001", "system", harbor, 1),
         ],
         "notes": [
-            note_rec("note-001", "Harbor note", "Synthetic note attached to The Harbor."),
+            note_rec("note-001", "Harbor note", "Synthetic note about The Harbor."),
             note_rec("note-002", "North Wing relationship note",
                      "North Wing is connected to The Harbor, but the exact relationship is still forming."),
         ],
@@ -1042,8 +1066,8 @@ def spec_008():
             (old, "group", "group-002", "system", old, 1),
         ],
         "notes": [
-            note_rec("note-001", "Current System note",
-                     "Synthetic note attached to the active Current System.", archived=False),
+            note_rec("note-001", "Current context note",
+                     "Synthetic note about the active Current System.", archived=False),
             note_rec("note-002", "Old Map migration note",
                      "Synthetic archived note preserving the meaning of the old structure after migration.",
                      archived=True),
@@ -1119,9 +1143,9 @@ def spec_009():
             (a, "group", "group-001", "system", a, 1),
         ],
         "notes": [
-            note_rec("note-001", "System A note", "Synthetic note attached to System A."),
-            note_rec("note-002", "System B note", "Synthetic note attached to System B."),
-            note_rec("note-003", "System C graph note",
+            note_rec("note-001", "Note about System A", "Synthetic note about System A."),
+            note_rec("note-002", "Note about System B", "Synthetic note about System B."),
+            note_rec("note-003", "Graph relationships note",
                      "This example uses graph relationships: A related to B, B sibling of C, "
                      "and C associated with A."),
         ],
@@ -1203,7 +1227,7 @@ def spec_010():
             (house, "member", "member-008", "scoped-to-system"),
         ],
         "notes": [note_rec("note-001", "Example 10 note",
-                           "Synthetic account-level note for Group Collection of Systems.")],
+                           "Synthetic note about a Group that contains Systems.")],
         "front_history": [
             front_rec("front-001", ["member-001"], "2026-01-01T12:00:00Z", None, True, None),
         ],
@@ -1266,7 +1290,7 @@ def spec_011():
             (house, "place", "place-002", "system", house, 1),
         ],
         "notes": [note_rec("note-001", "Example 11 note",
-                           "Synthetic account-level note for Place Collection of Systems.")],
+                           "Synthetic note about a Place that contains Systems.")],
         "front_history": [
             front_rec("front-001", ["member-001"], "2026-01-01T12:00:00Z", None, True, None),
         ],
@@ -1733,6 +1757,24 @@ def validate_topology(export, name="export"):
         raise AssertionError(f"{name}: unknown exampleId {example_id}")
 
 
+def validate_member_note_ownership(export, name="export"):
+    """Each account note is listed on exactly one member. Anchors do not own notes."""
+    account = _acct(export)
+    note_ids = [rec["noteId"] for rec in account.get("notes") or []]
+    owners = {}
+    for member in account["members"]:
+        for nid in member.get("noteIds") or []:
+            assert nid not in owners, f"{name}: note {nid} has more than one member owner"
+            owners[nid] = member["memberId"]
+    assert set(owners) == set(note_ids), f"{name}: member noteIds {sorted(owners)} != notes {note_ids}"
+    assert len(owners) == len(note_ids), f"{name}: duplicate note ownership"
+    example_id = export["pluralBridgeExport"]["exampleId"]
+    if example_id in NOTE_OWNERS:
+        assert owners == NOTE_OWNERS[example_id], f"{name}: note owners {owners}"
+    for anchor in account["anchors"]:
+        assert not anchor.get("noteIds"), f"{name}: anchor {anchor['anchorId']} must not own notes"
+
+
 def validate_export(export, name="export"):
     """Synthetic header plus schema, reference, and topology checks used by generate.py."""
     header = export["pluralBridgeExport"]
@@ -1741,6 +1783,7 @@ def validate_export(export, name="export"):
     validate_schema(export, name)
     validate_unique_memberships(export, name)
     validate_references(export, name)
+    validate_member_note_ownership(export, name)
     validate_topology(export, name)
 
 

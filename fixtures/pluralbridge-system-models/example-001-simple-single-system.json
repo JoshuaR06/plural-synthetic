@@ -50,9 +50,9 @@
     "notes": [
       {
         "noteId": "note-001",
-        "body": "Synthetic note attached to the single System context.",
+        "body": "Synthetic note about the single System context.",
         "supportsMarkdown": true,
-        "title": "System note",
+        "title": "Harbor note",
         "visibility": {
           "mode": "inherit"
         },

@@ -1,0 +1,15 @@
+[
+  {
+    "content": {
+      "color": "#C47B2B",
+      "date": 1756288000000,
+      "lastOperationTime": 1756291600000,
+      "member": "synthetic-member-0001",
+      "note": "Fictional note whose markdown flag is null.",
+      "supportMarkdown": null,
+      "title": "Unspecified markdown"
+    },
+    "exists": true,
+    "id": "synthetic-note-0004"
+  }
+]

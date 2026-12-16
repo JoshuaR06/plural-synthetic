@@ -1,7 +1,9 @@
 [
   {
     "content": {
+      "color": "#D9482B",
       "date": 1756140400000,
+      "lastOperationTime": 1756144000000,
       "member": "synthetic-member-0002",
       "note": "Fictional note with an empty title.",
       "supportMarkdown": false,
