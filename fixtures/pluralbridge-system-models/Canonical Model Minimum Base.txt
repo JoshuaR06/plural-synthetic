@@ -49,14 +49,13 @@ Account
 │   ├── Member: A
 │   ├── Member: B
 │   ├── Member: C
-│   └── Groups
-│       ├── Group: Dancers
-│       │   ├── Member: B
-│       │   └── Group: Ballet
-│       │       └── Member: A
-│       └── Group: Musicians
-│           ├── Member: A
-│           └── Member: C
+│   ├── Group: Dancers
+│   │   ├── Member: B
+│   │   └── Group: Ballet
+│   │       └── Member: A
+│   └── Group: Musicians
+│       ├── Member: A
+│       └── Member: C
 ├── Notes
 └── Front history
 This is the simple default: one Account, one System anchor, members and groups inside it, and one focused anchor context.
@@ -70,10 +69,9 @@ Account
 ├── System: The Harbor
 │   ├── Member: A
 │   ├── Member: B
-│   └── Groups
-│       └── Group: Harbor Group
-│           ├── Member: A
-│           └── Member: B
+│   └── Group: Harbor Group
+│       ├── Member: A
+│       └── Member: B
 ├── System: The Observatory
 │   └── Member: C
 ├── Notes
@@ -89,10 +87,9 @@ Account
 ├── System: Main House
 │   ├── Member: Rowan
 │   ├── Member: Tess
-│   ├── Groups
-│   │   └── Group: Main House Group
-│   │       ├── Member: Rowan
-│   │       └── Member: Tess
+│   ├── Group: Main House Group
+│   │   ├── Member: Rowan
+│   │   └── Member: Tess
 │   └── Child System: The Workshop
 │       ├── Member: Kit
 │       └── Member: Lark
@@ -109,10 +106,9 @@ Account
 ├── System: Day Team (sibling->Night Team)
 │   ├── Member: A
 │   ├── Member: B
-│   └── Groups
-│       └── Group: Day Team Group
-│           ├── Member: A
-│           └── Member: B
+│   └── Group: Day Team Group
+│       ├── Member: A
+│       └── Member: B
 ├── System: Night Team (sibling->Day Team)
 │   ├── Member: C
 │   └── Member: D
@@ -131,10 +127,9 @@ Account
 ├── System: The Harbor (related->The Archive)
 │   ├── Member: A
 │   ├── Member: B
-│   └── Groups
-│       └── Group: Harbor Group
-│           ├── Member: A
-│           └── Member: B
+│   └── Group: Harbor Group
+│       ├── Member: A
+│       └── Member: B
 ├── Notes
 └── Front history
 This could represent shared history, partial overlap, a past structure, or a loosely connected internal organization.
@@ -149,11 +144,10 @@ Account
 │   ├── Member: Alex
 │   ├── Member: Morgan
 │   ├── Member: Rae
-│   ├── Groups
-│   │   └── Group: Harbor Group
-│   │       ├── Member: Alex
-│   │       ├── Member: Morgan
-│   │       └── Member: Rae
+│   ├── Group: Harbor Group
+│   │   ├── Member: Alex
+│   │   ├── Member: Morgan
+│   │   └── Member: Rae
 │   └── Place: Morgan's Room
 │       ├── Member: M1
 │       └── Member: M2
@@ -174,10 +168,9 @@ Account
 ├── System: The Harbor
 │   ├── Member: A
 │   ├── Member: B
-│   └── Groups
-│       └── Group: Harbor Group
-│           ├── Member: A
-│           └── Member: B
+│   └── Group: Harbor Group
+│       ├── Member: A
+│       └── Member: B
 ├── Notes
 └── Front history
 This gives the user a way to preserve reality-in-progress without prematurely naming it.
@@ -191,17 +184,15 @@ Account
 ├── System: Current System
 │   ├── Member: A
 │   ├── Member: B
-│   └── Groups
-│       └── Group: Current Group
-│           ├── Member: A
-│           └── Member: B
+│   └── Group: Current Group
+│       ├── Member: A
+│       └── Member: B
 ├── System: Old Map (archived)
 │   ├── Member: Archive A
 │   ├── Member: Archive B
-│   └── Groups
-│       └── Group: Old Map Group
-│           ├── Member: Archive A
-│           └── Member: Archive B
+│   └── Group: Old Map Group
+│       ├── Member: Archive A
+│       └── Member: Archive B
 ├── Notes
 └── Front history
 This helps preserve migration meaning, old fronting records, old notes, and past organization.
