@@ -176,15 +176,15 @@ reference and not a thirteenth canonical model.
 
 Shared members and anchors live in account-level peer collections. Tree nodes reference anchors;
 member occurrences reference shared members. Nesting is containment; array order is display
-order. Notes belong to members through `account.members[].noteIds`. These twelve exports do not include a `memberNotes` collection. `validate_export` rejects `noteIds` on a System, Place, or Group anchor. Each ordinary custom field names its owner in `objectId` and `objectType`: type 5 fields belong to a Member and type 6 fields to a System, Group, or Place. A type 5 field stores the member value in `description` and a rank that may be null on a stored record; generated examples use ranks 1..n.
+order. Notes belong to members through `account.members[].noteIds`. These twelve exports do not include a `memberNotes` collection. `validate_export` rejects `noteIds` on a System, Place, or Group anchor. Each ordinary custom field names its owner in `objectId` and `objectType`: type 5 fields belong to a Member and type 6 fields to a System, Group, or Place. Both types store the owner value in `description` and a rank that may be null on a stored record; generated examples use ranks 1..n per owner.
 Directed structure uses `account.relationships` (`sourceAnchorId`, `fieldId`, `targetAnchorId`).
 The label comes from the referenced custom field's `fieldName`. Reverse direction is a separate
 row. A null target is literal JSON `null`. Display combines labels for the same source/target and
 appends `->Target` only when a target exists. Root and child graph records are omitted.
 The relationship JSON format, worked examples, and per-example results are in
 [`fixtures/pluralbridge-system-models/README.md`](fixtures/pluralbridge-system-models/README.md#field-level-relationship-encoding).
-`privacyBuckets`, `visibilityScopes`, and access memberships are omitted. Notes, type 6 custom fields,
-relationship-label fields, and tree member occurrences carry visibility and permissions. Current fronting is a Boolean on
+`privacyBuckets`, `visibilityScopes`, and access memberships are omitted. Notes, relationship-label fields,
+and tree member occurrences carry visibility and permissions. Current fronting is a Boolean on
 the shared member and applies across every occurrence, independently of focused anchor.
 
 These examples keep PluralBridge's own id style. Aurora and the edge files use the `synthetic-`

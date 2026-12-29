@@ -282,7 +282,7 @@ Account
 └── Front history
 Members can be organized through Groups and Places without requiring a System.
 
-Encoding: This example has no relationship rows. Containment is the tree. Three synthetic custom fields show ownership without a System: Popeye owns a type 5 field whose value is Navigator, and The Harbor Group and the Central Hub Place each own a type 6 field.
+Encoding: This example has no relationship rows. Containment is the tree. Three synthetic custom fields show ownership without a System: Popeye owns a type 5 field whose value is Navigator, The Harbor Group owns a type 6 field whose value is Harbor, and the Central Hub Place owns a type 6 field whose value is Hub.
 
 DESIGN RULES
 ------------
@@ -332,8 +332,8 @@ Settled JSON shape
 - Repeated member occurrences retain one shared member identity.
 - Notes belong to members through noteIds.
 - An ordinary custom field names its owner with customFieldTypeCode, objectId, and objectType. Type 5 fields belong to a Member. Type 6 fields belong to an Anchor of type system, group, or place. Ownership is independent of placement and membership.
-- A type 5 field stores the member value in description and carries rank. Type 5 fields omit fieldType, supportsMarkdown, visibility, and permissions.
-- Notes, type 6 custom fields, and relationship-label fields carry visibility and permissions.
+- Type 5 and type 6 fields share one payload: description is the stored value and rank is present. Both types omit fieldType, supportsMarkdown, visibility, and permissions.
+- Notes and relationship-label fields carry visibility and permissions.
 - Each tree member occurrence carries its own visibility and permissions.
 - Current fronting is a Boolean on the shared member and applies across every occurrence, independently of focused anchor.
 - privacyBuckets, visibilityScopes, and access memberships are omitted from this canonical export format.

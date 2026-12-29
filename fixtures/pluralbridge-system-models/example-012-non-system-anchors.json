@@ -53,34 +53,20 @@
       {
         "fieldId": "custom-field-002",
         "customFieldTypeCode": 6,
-        "description": "Synthetic custom field owned by The Harbor group.",
+        "description": "Harbor",
         "fieldName": "Group Purpose",
-        "fieldType": "text",
         "objectId": "group-001",
         "objectType": "group",
-        "supportsMarkdown": false,
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "rank": 1
       },
       {
         "fieldId": "custom-field-003",
         "customFieldTypeCode": 6,
-        "description": "Synthetic custom field owned by the Central Hub place.",
+        "description": "Hub",
         "fieldName": "Place Purpose",
-        "fieldType": "text",
         "objectId": "place-001",
         "objectType": "place",
-        "supportsMarkdown": false,
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "rank": 1
       }
     ],
     "anchors": [

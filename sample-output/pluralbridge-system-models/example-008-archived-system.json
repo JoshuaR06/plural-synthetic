@@ -93,18 +93,11 @@
       {
         "fieldId": "custom-field-001",
         "customFieldTypeCode": 6,
-        "description": "Synthetic custom field defined in Current System.",
+        "description": "Current",
         "fieldName": "System Role",
-        "fieldType": "text",
         "objectId": "system-001",
         "objectType": "system",
-        "supportsMarkdown": false,
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "rank": 1
       },
       {
         "fieldId": "custom-field-archived",

@@ -62,34 +62,20 @@
       {
         "fieldId": "custom-field-001",
         "customFieldTypeCode": 6,
-        "description": "Synthetic custom field scoped to The Harbor.",
+        "description": "Harbor",
         "fieldName": "Harbor Role",
-        "fieldType": "text",
         "objectId": "system-001",
         "objectType": "system",
-        "supportsMarkdown": false,
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "rank": 1
       },
       {
         "fieldId": "custom-field-002",
         "customFieldTypeCode": 6,
-        "description": "Synthetic custom field scoped to The Observatory.",
+        "description": "Observatory",
         "fieldName": "Observatory Role",
-        "fieldType": "text",
         "objectId": "system-002",
         "objectType": "system",
-        "supportsMarkdown": false,
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "rank": 1
       }
     ],
     "anchors": [

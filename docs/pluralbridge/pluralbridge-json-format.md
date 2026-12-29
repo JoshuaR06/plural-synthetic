@@ -195,18 +195,11 @@ Type 6 Anchor field:
 {
   "fieldId": "custom-field-001",
   "customFieldTypeCode": 6,
-  "description": "Synthetic custom field example.",
+  "description": "Harbor",
   "fieldName": "System Role",
-  "fieldType": "text",
   "objectId": "system-001",
   "objectType": "system",
-  "supportsMarkdown": false,
-  "visibility": {
-    "mode": "inherit"
-  },
-  "permissions": {
-    "mode": "inherit"
-  }
+  "rank": 1
 }
 ```
 
@@ -246,16 +239,14 @@ Relationship-label field:
 | `objectId` | string | The owning `memberId` or `anchorId`. | Required on ordinary fields; absent on relationship-label fields. |
 | `objectType` | string | `member` for type 5. `system`, `group`, or `place` for type 6. | Required on ordinary fields; absent on relationship-label fields. |
 | `fieldName` | string | User-visible field label. Supplies the relationship label when referenced by a relationship row. | Present on every field. |
-| `description` | string or null | On a type 6 field, the field description. On a type 5 field, the stored member value. | Present on ordinary fields. Type 5 values may be `null`. Omitted on relationship-label fields. |
-| `fieldType` | string | Field data type. Observed value: `text`. | Present on type 6 fields; omitted on type 5 and relationship-label fields. Complete vocabulary unresolved. |
-| `supportsMarkdown` | boolean | Whether associated field content supports Markdown. | Present on type 6 fields; observed value is `false`. Omitted on type 5 and relationship-label fields. |
-| `rank` | integer or null | Display rank of a Member field. | Present on type 5 fields. `null` is valid. Omitted on type 6 and relationship-label fields. |
-| `visibility` | object | Visibility settings for this field. | Present on type 6 and relationship-label fields. Absent on type 5 fields. |
-| `permissions` | object | Permission settings for this field. | Present on type 6 and relationship-label fields. Absent on type 5 fields. |
+| `description` | string or null | Stored value of a type 5 or type 6 field. | Present on ordinary fields. Values may be `null`. Omitted on relationship-label fields. |
+| `rank` | integer or null | Display rank of a type 5 or type 6 field. | Present on ordinary fields. `null` is valid. Omitted on relationship-label fields. |
+| `visibility` | object | Visibility settings for this field. | Present on relationship-label fields. Absent on type 5 and type 6 fields. |
+| `permissions` | object | Permission settings for this field. | Present on relationship-label fields. Absent on type 5 and type 6 fields. |
 
 Field identity is established by `fieldId`, not `fieldName`. Labels do not establish identity or uniqueness.
 
-PluralBridge defines seven custom-field type codes: 1 Relationship (Myself), 2 Relationship (Other), 3 Visibility, 4 Permissions, 5 Member, 6 Anchor, and 7 Custom. This format uses only 5 and 6.
+PluralBridge defines seven custom-field type codes: 1 Relationship (Myself), 2 Relationship (Other), 3 Visibility, 4 Permissions, 5 Member, 6 Anchor, and 7 Custom. This format uses only 5 and 6. Type 7 remains reserved and has no canonical record shape.
 
 ### Canonical ownership
 
@@ -275,25 +266,25 @@ PluralBridge defines seven custom-field type codes: 1 Relationship (Myself), 2 R
 | 001 | `custom-field-002`, `custom-field-003`, and `custom-field-004`, type 5, owned by `member-001`, who appears under three anchors. Each field record appears once. |
 | 012 | `custom-field-001` (type 5, `member-001`), `custom-field-002` (type 6, `group-001`), `custom-field-003` (type 6, `place-001`). |
 
-A type 5 field stores its member value in `description`. There is no separate value record. Type 6 fields still use `description` as a field description.
+Type 5 and type 6 fields store the owner’s value in `description`. There is no separate value record. The two types share one record structure. They differ only in type code and owner.
 
-### Member field records
+### Owned field records
 
-Type 5 records follow PluralBridge member custom fields. Generation and stored-record validation are separate.
+Type 5 records follow PluralBridge member custom fields. Type 6 uses that same export contract for System, Group, and Place owners. Type 6 is defined here before PluralBridge Anchor-field SQL, API, and GUI exist. Generation and stored-record validation are separate.
 
-**Input normalization.** Generation trims surrounding spaces from `fieldName`, matching PluralBridge save (`LTRIM`/`RTRIM` and `Trim(' ')`). A tab or prohibited line break in the input name is rejected and is not trimmed away.
+**Input normalization.** Generation trims surrounding spaces from `fieldName`, matching PluralBridge member-field save (`LTRIM`/`RTRIM` and `Trim(' ')`). A tab or prohibited line break in the input name is rejected and is not trimmed away.
 
-**Stored names.** A stored `fieldName` must already be trimmed, non-blank, at most 510 UTF-16 units, and free of tabs and of CR, LF, U+0085, U+2028, and U+2029. Duplicate names are valid, including on the same member.
+**Stored names.** A stored `fieldName` must already be trimmed, non-blank, at most 510 UTF-16 units, and free of tabs and of CR, LF, U+0085, U+2028, and U+2029. Duplicate names are valid, including on the same owner.
 
 **Values.** `description` is the value. It may be `null`, `""`, or a string that contains tabs. The same prohibited line breaks are invalid. Values are not trimmed.
 
-**Rank.** PluralBridge’s reader accepts a null rank. Canonical validation therefore accepts `null`, duplicate ranks, and gaps. A non-null rank must be an integer from 1 to 2147483647. Rank uniqueness is not required.
+**Rank.** PluralBridge’s member-field reader accepts a null rank. Canonical validation therefore accepts `null`, duplicate ranks, and gaps on both type 5 and type 6. A non-null rank must be an integer from 1 to 2147483647. Rank uniqueness is not required.
 
-**Synthetic generation.** Generated fixtures assign each member’s fields deterministic ranks 1..n in spec order. Those positive ranks are a generation choice. A valid stored record may still have a null rank.
+**Synthetic generation.** Generated fixtures assign each owner’s fields deterministic ranks 1..n in spec order. Rank is scoped to the owner pair `(objectType, objectId)`. Those positive ranks are a generation choice. A valid stored record may still have a null rank.
 
-**Legacy properties.** Type 5 records omit `fieldType`, `supportsMarkdown`, `visibility`, and `permissions`. Type 6 and relationship-label fields keep those settings. Feed imports still write the legacy feed shape, including `fieldIds` and inherit settings; `validate_references` continues to require those settings on every field that is not type 5.
+**Legacy properties.** Type 5 and type 6 records omit `fieldType`, `supportsMarkdown`, `visibility`, and `permissions`. Relationship-label fields keep inherit settings. Feed imports still write the legacy feed shape, including `fieldIds` and inherit settings; `validate_references` continues to require those settings on every field that is not type 5 or type 6.
 
-Generation emits type 5 keys in the order shown above. `validate_member_field_records` checks the required keys independently of their order.
+Generation emits owned-field keys in the order shown above. `validate_owned_field_records` checks the required keys independently of their order.
 
 ### PluralBridge API operational requirements
 
@@ -440,8 +431,8 @@ Occurrences do not duplicate the shared member’s `fronting`, `noteIds`, custom
 
 - `$.account.notes[].visibility`
 - `$.account.notes[].permissions`
-- `$.account.customFields[].visibility` on type 6 and relationship-label fields
-- `$.account.customFields[].permissions` on type 6 and relationship-label fields
+- `$.account.customFields[].visibility` on relationship-label fields
+- `$.account.customFields[].permissions` on relationship-label fields
 - Tree member occurrence `visibility`
 - Tree member occurrence `permissions`
 
@@ -710,7 +701,7 @@ The current JSON files and the newer generator-feed discussion are not yet fully
 
 4. **Roles and permissions:** Role names and operation permissions must be defined separately. Existing role-like UI values are not an approved operation-permission vocabulary.
 
-5. **Custom-field values:** Type 5 Member fields store the value in `description`. Type 6 Anchor fields still use `description` as a field description and do not serialize a separate member-style value.
+5. **Custom-field values:** Type 5 and type 6 owned fields store the value in `description`. Type 7 remains reserved.
 
 These are documented gaps. The feed-import setting objects below are the exception: they are written by the proof-of-concept importer and are not present in the twelve examples.
 
