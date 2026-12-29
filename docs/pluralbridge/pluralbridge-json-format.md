@@ -23,19 +23,19 @@ Identifiers and references are scoped to the single account in the document.
 | Identifier | Defined on | Referenced from |
 | --- | --- | --- |
 | `accountId` | `account.accountId` | Not referenced by other records in this JSON. |
-| `memberId` | `account.members[].memberId` | Tree member occurrences and `account.frontHistory[].memberIds`. |
+| `memberId` | `account.members[].memberId` | Tree member occurrences, `account.frontHistory[].memberIds`, and `objectId` on type 5 custom fields. |
 | `noteId` | `account.notes[].noteId` | Member `noteIds`. Canonical validation rejects anchor `noteIds`. |
-| `fieldId` | `account.customFields[].fieldId` | Member `fieldIds`, anchor `fieldIds`, and relationship `fieldId`. |
-| `anchorId` | `account.anchors[].anchorId` | Tree nodes, relationship `sourceAnchorId`, and non-null relationship `targetAnchorId`. |
+| `fieldId` | `account.customFields[].fieldId` | Relationship `fieldId`. |
+| `anchorId` | `account.anchors[].anchorId` | Tree nodes, relationship `sourceAnchorId`, non-null relationship `targetAnchorId`, and `objectId` on type 6 custom fields. |
 | `relationshipId` | `account.relationships[].relationshipId` | Not referenced by other records. |
 | `frontHistoryId` | `account.frontHistory[].frontHistoryId` | Not referenced by other records. |
 
 Shared member payload is stored once in `account.members[]`. A tree occurrence references that member and carries occurrence-specific settings.
 
 - `noteIds` on a shared member associates that member with account notes. There is no `memberNotes` collection. `validate_export` rejects `noteIds` on a System, Place, or Group anchor, so those lists are invalid for the twelve canonical exports. An empty member list is kept. An empty anchor list is omitted. A feed import may still record `noteIds` on the anchor that cited the note; that path checks references and does not call `validate_export`.
-- `fieldIds` associates account-owned custom fields with a member or anchor.
+- An ordinary custom field identifies its single owner with `objectId` and `objectType`. Canonical members, anchors, tree nodes, and occurrences do not carry `fieldIds`. Feed imports still write `fieldIds` on members and anchors; that path checks references and does not call `validate_export`.
 - Relationship `fieldId` selects the field whose `fieldName` supplies the relationship label.
-- A relationship-label field is not added to an anchor’s `fieldIds` merely to render the relationship.
+- A relationship-label field carries no ownership properties.
 
 A relationship target is an anchor identifier or literal JSON `null`. It is never `0`, `""`, or `"null"`.
 
@@ -103,7 +103,7 @@ The following example shows the collections together to identify their locations
 | `username` | string | Account username. | Present in all twelve examples. |
 | `members` | array | Shared member records. | Present and non-empty in all twelve examples. Empty-account behavior unresolved. |
 | `notes` | array | Account-owned note records, associated with members through `noteIds`. | Present in 001–011; omitted in 012. Omitted when empty. |
-| `customFields` | array | Account-owned custom fields, including relationship-label fields. | Present in 001–009; omitted in 010–012. Omitted when empty. |
+| `customFields` | array | Custom fields owned by a Member or Anchor, and relationship-label fields. | Present in 001–009 and 012; omitted in 010–011. Omitted when empty. |
 | `anchors` | array | Shared System, Group, and Place records. | Present and non-empty in all twelve examples. Empty-account behavior unresolved. |
 | `tree` | array | Root anchor placements and their nested structure. | Present and non-empty in all twelve examples. Empty-account behavior unresolved. |
 | `relationships` | array | Directed relationship records and standalone labels. | Present in 004, 005, 007, 008, and 009. Omitted when empty. |
@@ -125,7 +125,6 @@ One shared record per member. Member-wide payload applies wherever that member a
   "displayName": "A",
   "isArchived": false,
   "pronouns": "she/her",
-  "fieldIds": [],
   "noteIds": ["note-001"],
   "fronting": true
 }
@@ -137,7 +136,7 @@ One shared record per member. Member-wide payload applies wherever that member a
 | `displayName` | string | Member display name. | Present on every member. |
 | `fronting` | boolean | Current fronting state across every occurrence of this member, independent of focused anchor. | Present on every member. |
 | `isArchived` | boolean | Member archive flag. Independent of an anchor’s archive state. | Present on every member. True on Example 008 members 003 and 004. |
-| `fieldIds` | array of string | References to custom fields associated with this member. | Present on every member. Empty in the twelve examples; non-empty in the illustrative shape. |
+| `fieldIds` | array of string | Feed-import references to custom fields. Invalid in canonical exports. | Absent from the twelve examples. Present on every feed-import member. |
 | `noteIds` | array of string | References to notes associated with this member. | Present on every member. Empty when no notes are associated. |
 | `color` | string | Member color. Observed form: hexadecimal `#rrggbb`. | Present in 001–011; omitted in 012. |
 | `description` | string | Member description. | Present in 001–011; omitted in 012. |
@@ -188,16 +187,19 @@ Note titles and bodies describe the subject of the note. Ownership is the member
 
 **Path:** `$.account.customFields[]`
 
-Account-owned field records. Ordinary custom fields and relationship-label fields share this collection and its identifier namespace.
+Ordinary custom fields, each owned by one Member or Anchor, and relationship-label fields share this collection and its identifier namespace.
 
 Ordinary field:
 
 ```json
 {
   "fieldId": "custom-field-001",
+  "customFieldTypeCode": 6,
   "description": "Synthetic custom field example.",
   "fieldName": "System Role",
   "fieldType": "text",
+  "objectId": "system-001",
+  "objectType": "system",
   "supportsMarkdown": false,
   "visibility": {
     "mode": "inherit"
@@ -226,6 +228,9 @@ Relationship-label field:
 | Field | JSON type | Meaning | Presence / null handling |
 | --- | --- | --- | --- |
 | `fieldId` | string | Field identity, unique within the account’s custom-field collection. | Present on every field. |
+| `customFieldTypeCode` | integer | PluralBridge custom-field type. `5` for a Member field, `6` for an Anchor field. | Required on ordinary fields; absent on relationship-label fields. |
+| `objectId` | string | The owning `memberId` or `anchorId`. | Required on ordinary fields; absent on relationship-label fields. |
+| `objectType` | string | `member` for type 5. `system`, `group`, or `place` for type 6. | Required on ordinary fields; absent on relationship-label fields. |
 | `fieldName` | string | User-visible field label. Supplies the relationship label when referenced by a relationship row. | Present on every field. |
 | `description` | string | Field description. | Present on ordinary fields in the examples; omitted on relationship-label fields. |
 | `fieldType` | string | Field data type. Observed value: `text`. | Present on ordinary fields; omitted on relationship-label fields. Complete vocabulary unresolved. |
@@ -235,9 +240,34 @@ Relationship-label field:
 
 Field identity is established by `fieldId`, not `fieldName`. Labels do not establish identity or uniqueness.
 
-Ordinary fields are associated through member or anchor `fieldIds`. Relationship fields are associated through relationship `fieldId`.
+PluralBridge defines seven custom-field type codes: 1 Relationship (Myself), 2 Relationship (Other), 3 Visibility, 4 Permissions, 5 Member, 6 Anchor, and 7 Custom. This format uses only 5 and 6.
+
+### Canonical ownership
+
+- `customFieldTypeCode`, `objectId`, and `objectType` are required together on every ordinary field.
+- A type 5 field has `objectType` `member`, and its `objectId` must match a `memberId` in `account.members`.
+- A type 6 field has `objectType` `system`, `group`, or `place`, and its `objectId` must match an anchor in `account.anchors` with that same `objectType`. The three anchor types are equally valid owners, and no System is required.
+- The owner is resolved only from that pair. Placement in the tree and membership do not affect ownership, and the owner type is never inferred from the identifier.
+- A member that appears under several anchors owns one record per field.
+- A field without ownership properties is valid only when a relationship row references it. A relationship row cannot reference an owned field.
+
+`validate_custom_field_ownership`, called by `validate_export`, enforces these rules. Feed imports do not use it and keep `fieldIds`.
+
+| Example | Owned fields |
+| --- | --- |
+| 001–009 | `custom-field-001`, type 6, owned by `system-001`. |
+| 002 and 005 | `custom-field-002`, type 6, owned by `system-002`. |
+| 001 | `custom-field-002`, type 5, owned by `member-001`, who appears under three anchors. |
+| 012 | `custom-field-001` (type 5, `member-001`), `custom-field-002` (type 6, `group-001`), `custom-field-003` (type 6, `place-001`). |
 
 The current examples do not define a separate field-value record or serialize a custom-field value. Defining a field label is distinct from supplying a value for it.
+
+### PluralBridge API operational requirements
+
+The PluralBridge API applies access rules when it reads or writes member custom fields. These rules govern API operations and are separate from canonical ownership, which does not depend on them.
+
+- `api/me/members/{memberId}/custom-fields` requires a selected System, Group, or Place anchor and its branch (`MemberCustomFieldsController.TryAnchor`).
+- `dbo.pb_read_member_custom_fields` and `dbo.pb_save_member_custom_field` require the member to have a placement under a system, group, or place in that account.
 
 ## Anchors
 
@@ -255,8 +285,7 @@ System example:
   "objectType": "system",
   "color": "#8367ea",
   "description": "A System containing members and groups.",
-  "name": "The Harbor",
-  "fieldIds": ["custom-field-001"]
+  "name": "The Harbor"
 }
 ```
 
@@ -291,7 +320,7 @@ Place example:
 | `name` | string | User-visible anchor name. | Present on every anchor. |
 | `color` | string | Anchor color. Observed form: hexadecimal color. | Present in 001–011; omitted in 012. |
 | `description` | string | Anchor description. | Present in 001–011; omitted in 012. |
-| `fieldIds` | array of string | References to ordinary custom fields associated with this anchor. | Present on some System anchors when non-empty. Omitted otherwise in these examples. |
+| `fieldIds` | array of string | Feed-import references to custom fields. Invalid in canonical exports. | Absent from the twelve examples. A feed import may write it on the anchor that cited the field. |
 | `noteIds` | array of string | Anchor note list. Invalid on the twelve canonical exports: `validate_export` rejects it. | Omitted when empty. A feed import may still write it on the anchor that cited the note. |
 | `isArchived` | boolean | Archive flag for this anchor. Independent of the `archived` relationship label and other records’ archive flags. | Present on both Systems and both Groups in Example 008. |
 | `status` | string | System lifecycle state. Observed values: `active`, `archived`. | Present on Example 008 Systems only. |
@@ -301,7 +330,7 @@ Place example:
 
 The current examples do not place `visibility`, `permissions`, `permissionIds`, or `visibilityIds` on anchor records.
 
-The absence of Group or Place `fieldIds` in these examples does not establish that only Systems can have custom fields.
+System, Group, and Place anchors can all own type 6 custom fields. The field record names its owner; see **Custom fields**.
 
 ## Tree nodes
 
@@ -370,7 +399,7 @@ A reference to a shared member under one anchor placement, with settings specifi
 | `permissions` | object | Permission settings for this occurrence. | Present on every canonical occurrence. |
 | `tags` | array of string | Extensible descriptive labels. | Example 008 occurrences under Old Map have `historical-system-member`. |
 
-Occurrences do not duplicate the shared member’s `fronting`, `fieldIds`, `noteIds`, or descriptive payload.
+Occurrences do not duplicate the shared member’s `fronting`, `noteIds`, custom fields, or descriptive payload.
 
 ## Visibility and permissions
 
@@ -629,7 +658,7 @@ Compared with the twelve canonical examples:
 
 - It omits export metadata and several account identity fields.
 - It omits relationships and front history.
-- It demonstrates a non-empty member `fieldIds` association.
+- It demonstrates a type 5 custom field owned by a member.
 - It demonstrates explicit occurrence visibility using `value: "self"`.
 - Its notes omit `supportsMarkdown`.
 - Its custom fields omit `fieldType` and `supportsMarkdown`.

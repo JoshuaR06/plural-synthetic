@@ -76,6 +76,20 @@ CANONICAL_AVATAR_CONFIG = {
 }
 ANCHOR_ID_FIELDS = {"system": "systemId", "group": "groupId", "place": "placeId"}
 
+# PluralBridge custom-field type codes. Only 5 and 6 have canonical owners in this format.
+CUSTOM_FIELD_TYPE_CODES = {
+    1: "Relationship (Myself)",
+    2: "Relationship (Other)",
+    3: "Visibility",
+    4: "Permissions",
+    5: "Member",
+    6: "Anchor",
+    7: "Custom",
+}
+# Type code -> object types that may own a field of that type.
+CUSTOM_FIELD_OWNER_TYPES = {5: ("member",), 6: tuple(ANCHOR_ID_FIELDS)}
+CUSTOM_FIELD_OWNERSHIP_KEYS = ("customFieldTypeCode", "objectId", "objectType")
+
 FIXED_AUDIT = {"createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z"}
 # Both stamps are this constant. assemble does not read the clock.
 
@@ -145,22 +159,30 @@ def front_rec(front_id, member_ids, started, ended, live, status, archived=None)
     return rec
 
 
-def field_rec(field_id, name, description):
-    """Payload-bearing field. Uses customFieldId until _shape_custom_field normalizes to fieldId."""
+def field_rec(field_id, name, description, object_type, object_id):
+    """Payload-bearing field owned directly by one Member (type 5) or one Anchor (type 6).
+
+    Uses customFieldId until _shape_custom_field normalizes to fieldId.
+    """
+    codes = [code for code, types in CUSTOM_FIELD_OWNER_TYPES.items() if object_type in types]
+    assert codes, f"custom field {field_id}: invalid owner type {object_type!r}"
     return {
         "customFieldId": field_id,
         "fieldName": name,
         "fieldType": "text",
         "description": description,
         "supportsMarkdown": False,
+        "customFieldTypeCode": codes[0],
+        "objectId": object_id,
+        "objectType": object_type,
     }
 
 
 def relationship_field_rec(field_id, field_name):
     """Account-owned label field referenced by relationship rows.
 
-    These ids must not be copied onto `anchor.fieldIds` merely to display a
-    relationship label. `field_rec` is the unrelated payload-bearing field.
+    These records carry no ownership properties. `field_rec` is the unrelated
+    payload-bearing field.
     """
     return {
         "fieldId": field_id,
@@ -251,7 +273,10 @@ def _placements(spec):
 
 
 def _shape_anchor(rec, object_type, field_ids=None, tags=None, note_ids=None):
-    """Shared account.anchors[] record. Empty fieldIds, noteIds, and tags are omitted."""
+    """Shared account.anchors[] record. Empty fieldIds, noteIds, and tags are omitted.
+
+    Only feed imports pass field_ids. Canonical fields name their owner on the field record.
+    """
     id_field = ANCHOR_ID_FIELDS[object_type]
     payload = {k: v for k, v in rec.items() if k != id_field}
     out = {"anchorId": rec[id_field], "objectType": object_type}
@@ -267,9 +292,13 @@ def _shape_anchor(rec, object_type, field_ids=None, tags=None, note_ids=None):
 
 
 def _shape_member(rec, field_ids, note_ids, fronting):
-    """Shared account.members[] payload. Fronting is member-wide, never copied onto tree occurrences."""
+    """Shared account.members[] payload. Fronting is member-wide, never copied onto tree occurrences.
+
+    Canonical assembly passes field_ids None. Feed imports pass a list, which is kept even when empty.
+    """
     shaped = _id_first(rec, "memberId")
-    shaped["fieldIds"] = list(field_ids)
+    if field_ids is not None:
+        shaped["fieldIds"] = list(field_ids)
     shaped["noteIds"] = list(note_ids)
     shaped["fronting"] = fronting
     return shaped
@@ -343,10 +372,10 @@ def assemble(spec):
     Member order on a System comes from `system_links` of type member.
     Group/place occurrence order comes from ranked membership tuples.
     Tree shape comes from placements: account-parented rows are roots; otherwise
-    unplaced systems become top-level roots. Custom fields listed as
-    defined-in-system are the only fields copied onto `anchor.fieldIds`.
+    unplaced systems become top-level roots. Custom-field ownership comes only
+    from each field record's objectType and objectId, never from links or placements.
 
-    Shared members currently receive empty fieldIds. Note ownership is
+    Note ownership is
     NOTE_OWNERS: each noteId is listed on exactly one member. Fronting is derived from current front-history
     events unless `explicit_fronting` is present (Example 12). Empty optional
     collections are omitted; members, anchors, and tree are always emitted.
@@ -360,7 +389,9 @@ def assemble(spec):
     front_history = list(spec.get("front_history", []))
     system_links = list(spec.get("system_links", []))
 
-    field_ids_by_anchor = defaultdict(list)
+    for _owner, object_type, object_id, _role in system_links + list(spec.get("account_links", [])):
+        assert object_type != "customField", (
+            f"{spec['example_id']}: custom field {object_id} ownership belongs on the field record")
     tags_by_group = defaultdict(list)
     tags_by_note = defaultdict(list)
     tags_by_front = defaultdict(list)
@@ -368,8 +399,6 @@ def assemble(spec):
     system_member_order = defaultdict(list)
     # account_links, if present on a spec, are unused; tree roots come from placements.
     for owner_id, object_type, object_id, link_role in system_links:
-        if object_type == "customField" and link_role == "defined-in-system":
-            field_ids_by_anchor[owner_id].append(object_id)
         tag = _tag_for_role(link_role)
         if object_type == "member":
             if object_id not in system_member_order[owner_id]:
@@ -422,11 +451,7 @@ def assemble(spec):
 
     anchors = []
     for rec in systems:
-        anchors.append(_shape_anchor(
-            rec, "system",
-            field_ids=field_ids_by_anchor.get(rec["systemId"]),
-            tags=None,
-        ))
+        anchors.append(_shape_anchor(rec, "system"))
     for rec in groups:
         anchors.append(_shape_anchor(
             rec, "group",
@@ -457,8 +482,8 @@ def assemble(spec):
             fronting = explicit_fronting[mid]
         else:
             fronting = mid in derived_fronting
-        # Shared members keep empty fieldIds; inherit settings are not applied here.
-        shared_members.append(_shape_member(rec, [], notes_by_member[mid], fronting))
+        # Inherit settings are not applied to shared members.
+        shared_members.append(_shape_member(rec, None, notes_by_member[mid], fronting))
 
     shaped_notes = []
     for rec in notes:
@@ -564,7 +589,6 @@ def spec_001():
             (harbor, "note", "note-001", "scoped-to-system"),
             (harbor, "frontHistory", "front-001", "fronting-context"),
             (harbor, "frontHistory", "front-002", "fronting-context"),
-            (harbor, "customField", "custom-field-001", "defined-in-system"),
             (harbor, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (harbor, "visibilityScope", "visibility-scope-001", "defined-in-system"),
         ],
@@ -581,7 +605,13 @@ def spec_001():
             front_rec("front-002", ["member-001", "member-002"], "2026-01-01T13:00:00Z",
                       None, True, "co-fronting"),
         ],
-        "custom_fields": [field_rec("custom-field-001", "System Role", "Synthetic custom field example.")],
+        "custom_fields": [
+            field_rec("custom-field-001", "System Role", "Synthetic custom field example.", "system", harbor),
+            # Member A occurs under three anchors and owns this one field.
+            field_rec("custom-field-002", "Member Role",
+                      "Synthetic custom field owned by member A across all placements.",
+                      "member", "member-001"),
+        ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted", "Synthetic privacy bucket.")],
         "visibility_scopes": [scope_rec("visibility-scope-001", ["member-001"])],
     }
@@ -617,12 +647,10 @@ def spec_002():
             (harbor, "member", "member-002", "scoped-to-system"),
             (harbor, "group", "group-001", "scoped-to-system"),
             (harbor, "frontHistory", "front-001", "fronting-context"),
-            (harbor, "customField", "custom-field-001", "defined-in-system"),
             (harbor, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (harbor, "visibilityScope", "visibility-scope-001", "defined-in-system"),
             (observatory, "member", "member-003", "scoped-to-system"),
             (observatory, "note", "note-001", "scoped-to-system"),
-            (observatory, "customField", "custom-field-002", "defined-in-system"),
         ],
         "system_placements": [
             (harbor, "group", "group-001", "system", harbor, 1),
@@ -635,8 +663,8 @@ def spec_002():
                       "2026-01-01T13:00:00Z", False, "co-fronting"),
         ],
         "custom_fields": [
-            field_rec("custom-field-001", "Harbor Role", "Synthetic custom field scoped to The Harbor."),
-            field_rec("custom-field-002", "Observatory Role", "Synthetic custom field scoped to The Observatory."),
+            field_rec("custom-field-001", "Harbor Role", "Synthetic custom field scoped to The Harbor.", "system", harbor),
+            field_rec("custom-field-002", "Observatory Role", "Synthetic custom field scoped to The Observatory.", "system", observatory),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket scoped to The Harbor.")],
@@ -679,7 +707,6 @@ def spec_003():
             (main, "group", "group-001", "scoped-to-system"),
             (main, "note", "note-001", "scoped-to-system"),
             (main, "frontHistory", "front-001", "fronting-context"),
-            (main, "customField", "custom-field-001", "defined-in-system"),
             (main, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (main, "visibilityScope", "visibility-scope-001", "defined-in-system"),
             (workshop, "member", "member-003", "scoped-to-system"),
@@ -702,7 +729,7 @@ def spec_003():
                       None, True, "co-fronting"),
         ],
         "custom_fields": [field_rec("custom-field-001", "System Role",
-                                    "Synthetic custom field defined in Main House.")],
+                                    "Synthetic custom field defined in Main House.", "system", main)],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in Main House.")],
         "visibility_scopes": [scope_rec("visibility-scope-001", ["member-001"])],
@@ -745,7 +772,6 @@ def spec_004():
             (day, "group", "group-001", "scoped-to-system"),
             (day, "note", "note-001", "scoped-to-system"),
             (day, "frontHistory", "front-001", "fronting-context"),
-            (day, "customField", "custom-field-001", "defined-in-system"),
             (day, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (day, "visibilityScope", "visibility-scope-001", "defined-in-system"),
             (night, "member", "member-003", "scoped-to-system"),
@@ -768,7 +794,7 @@ def spec_004():
         ],
         "custom_fields": [
             field_rec("custom-field-001", "System Role",
-                      "Synthetic custom field defined in Day Team."),
+                      "Synthetic custom field defined in Day Team.", "system", day),
             relationship_field_rec("custom-field-sibling", "sibling"),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
@@ -817,12 +843,10 @@ def spec_005():
             (harbor, "group", "group-001", "scoped-to-system"),
             (harbor, "note", "note-001", "scoped-to-system"),
             (harbor, "frontHistory", "front-001", "fronting-context"),
-            (harbor, "customField", "custom-field-001", "defined-in-system"),
             (harbor, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (harbor, "visibilityScope", "visibility-scope-001", "defined-in-system"),
             (archive, "member", "member-003", "scoped-to-system"),
             (archive, "note", "note-002", "scoped-to-system"),
-            (archive, "customField", "custom-field-002", "defined-in-system"),
             (archive, "frontHistory", "front-002", "fronting-context"),
         ],
         "system_placements": [
@@ -840,8 +864,8 @@ def spec_005():
             front_rec("front-002", ["member-003"], "2026-01-01T14:00:00Z", None, True, None),
         ],
         "custom_fields": [
-            field_rec("custom-field-001", "System Role", "Synthetic custom field defined in The Harbor."),
-            field_rec("custom-field-002", "Archive Context", "Synthetic custom field defined in The Archive."),
+            field_rec("custom-field-001", "System Role", "Synthetic custom field defined in The Harbor.", "system", harbor),
+            field_rec("custom-field-002", "Archive Context", "Synthetic custom field defined in The Archive.", "system", archive),
             relationship_field_rec("custom-field-related", "related"),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
@@ -896,7 +920,6 @@ def spec_006():
             (harbor, "note", "note-001", "scoped-to-system"),
             (harbor, "note", "note-002", "scoped-to-system"),
             (harbor, "frontHistory", "front-001", "fronting-context"),
-            (harbor, "customField", "custom-field-001", "defined-in-system"),
             (harbor, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (harbor, "visibilityScope", "visibility-scope-001", "defined-in-system"),
         ],
@@ -914,7 +937,7 @@ def spec_006():
                       "2026-01-01T13:00:00Z", False, "co-fronting"),
         ],
         "custom_fields": [field_rec("custom-field-001", "System Role",
-                                    "Synthetic custom field defined in The Harbor.")],
+                                    "Synthetic custom field defined in The Harbor.", "system", harbor)],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in The Harbor.")],
         "visibility_scopes": [scope_rec("visibility-scope-001", ["member-002"])],
@@ -961,7 +984,6 @@ def spec_007():
             (harbor, "group", "group-001", "scoped-to-system"),
             (harbor, "note", "note-001", "scoped-to-system"),
             (harbor, "frontHistory", "front-001", "fronting-context"),
-            (harbor, "customField", "custom-field-001", "defined-in-system"),
             (harbor, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (harbor, "visibilityScope", "visibility-scope-001", "defined-in-system"),
             (north, "member", "member-003", "scoped-to-system"),
@@ -984,7 +1006,7 @@ def spec_007():
         ],
         "custom_fields": [
             field_rec("custom-field-001", "System Role",
-                      "Synthetic custom field defined in The Harbor."),
+                      "Synthetic custom field defined in The Harbor.", "system", harbor),
             relationship_field_rec("custom-field-evolving", "evolving"),
             relationship_field_rec("custom-field-unknown", "unknown"),
         ],
@@ -1052,7 +1074,6 @@ def spec_008():
             (current, "group", "group-001", "scoped-to-system"),
             (current, "note", "note-001", "scoped-to-system"),
             (current, "frontHistory", "front-001", "fronting-context"),
-            (current, "customField", "custom-field-001", "defined-in-system"),
             (current, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (current, "visibilityScope", "visibility-scope-001", "defined-in-system"),
             (old, "member", "member-003", "historical-system-member"),
@@ -1080,7 +1101,7 @@ def spec_008():
         ],
         "custom_fields": [
             field_rec("custom-field-001", "System Role",
-                      "Synthetic custom field defined in Current System."),
+                      "Synthetic custom field defined in Current System.", "system", current),
             relationship_field_rec("custom-field-archived", "archived"),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
@@ -1135,7 +1156,6 @@ def spec_009():
             (a, "frontHistory", "front-001", "fronting-context"),
             (b, "frontHistory", "front-002", "fronting-context"),
             (c, "frontHistory", "front-003", "fronting-context"),
-            (a, "customField", "custom-field-001", "defined-in-system"),
             (a, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (a, "visibilityScope", "visibility-scope-001", "defined-in-system"),
         ],
@@ -1158,7 +1178,7 @@ def spec_009():
         ],
         "custom_fields": [
             field_rec("custom-field-001", "System Role",
-                      "Synthetic custom field defined in System A."),
+                      "Synthetic custom field defined in System A.", "system", a),
             relationship_field_rec("custom-field-related", "related"),
             relationship_field_rec("custom-field-sibling", "sibling"),
             relationship_field_rec("custom-field-associated", "associated"),
@@ -1346,6 +1366,15 @@ def spec_012():
             ("place-002", "member-003", 1),
             ("place-002", "member-004", 2),
         ],
+        # Ownership without any System: one Member, one Group, and one Place owner.
+        "custom_fields": [
+            field_rec("custom-field-001", "Member Role",
+                      "Synthetic custom field owned by Popeye.", "member", "member-001"),
+            field_rec("custom-field-002", "Group Purpose",
+                      "Synthetic custom field owned by The Harbor group.", "group", "group-001"),
+            field_rec("custom-field-003", "Place Purpose",
+                      "Synthetic custom field owned by the Central Hub place.", "place", "place-001"),
+        ],
         # Explicit fixture decision for Example 12, not a missing-history default.
         # There is no frontHistory collection; do not derive False from empty history.
         "explicit_fronting": {
@@ -1453,6 +1482,11 @@ def _rel_labels(export):
     names = {f["fieldId"]: f["fieldName"] for f in _acct(export).get("customFields") or []}
     return {(r["sourceAnchorId"], names[r["fieldId"]], r["targetAnchorId"])
             for r in _acct(export).get("relationships") or []}
+
+
+def _owned_field_ids(export):
+    return {f["fieldId"] for f in _acct(export).get("customFields") or []
+            if any(key in f for key in CUSTOM_FIELD_OWNERSHIP_KEYS)}
 
 
 def _system_members(export, system_id):
@@ -1639,7 +1673,7 @@ def validate_topology(export, name="export"):
         assert len(_anchors_of_type(export, "system")) == 1
         assert not any(m["fronting"] for m in account["members"])
     elif example_id == "example-007":
-        # evolving and unknown are separate rows; neither is copied onto anchor.fieldIds.
+        # evolving and unknown are separate rows; neither label field has an owner.
         assert len(relationships) == 2
         evolving = relationships[0]
         unknown = relationships[1]
@@ -1655,12 +1689,9 @@ def validate_topology(export, name="export"):
             ("system-002", "evolving", None),
             ("system-002", "unknown", None),
         }
-        harbor_fields = next(a for a in account["anchors"] if a["anchorId"] == "system-001").get("fieldIds") or []
-        north_fields = next(a for a in account["anchors"] if a["anchorId"] == "system-002").get("fieldIds") or []
-        assert "custom-field-evolving" not in harbor_fields
-        assert "custom-field-evolving" not in north_fields
-        assert "custom-field-unknown" not in harbor_fields
-        assert "custom-field-unknown" not in north_fields
+        owned = _owned_field_ids(export)
+        assert "custom-field-evolving" not in owned
+        assert "custom-field-unknown" not in owned
         assert _child_ids(tree["system-001"]) == ["group-001"]
         assert {m["displayName"] for m in account["members"] if m["fronting"]} == {"C"}
     elif example_id == "example-008":
@@ -1673,9 +1704,7 @@ def validate_topology(export, name="export"):
         assert archived["targetAnchorId"] is None
         assert _rel_labels(export) == {("system-002", "archived", None)}
         old = next(a for a in account["anchors"] if a["anchorId"] == "system-002")
-        assert "custom-field-archived" not in (old.get("fieldIds") or [])
-        assert "custom-field-archived" not in (
-            next(a for a in account["anchors"] if a["anchorId"] == "system-001").get("fieldIds") or [])
+        assert "custom-field-archived" not in _owned_field_ids(export)
         current = next(a for a in account["anchors"] if a["anchorId"] == "system-001")
         assert old["isArchived"] is True and old["status"] == "archived"
         assert current["isArchived"] is False and current["status"] == "active"
@@ -1729,7 +1758,7 @@ def validate_topology(export, name="export"):
         assert account["accountId"] == "account-012"
         assert _anchors_of_type(export, "system") == []
         for key in ("memberships", "relationships", "notes", "frontHistory",
-                    "customFields", "privacyBuckets", "visibilityScopes"):
+                    "privacyBuckets", "visibilityScopes"):
             assert key not in account, f"{name}: {key} must be omitted"
         assert group_names == {"group-001": "The Harbor", "group-002": "Main House"}
         assert place_names == {"place-001": "Central Hub", "place-002": "Waiting Room"}
@@ -1755,6 +1784,48 @@ def validate_topology(export, name="export"):
         assert prov["sourceExample"] == 12
     else:
         raise AssertionError(f"{name}: unknown exampleId {example_id}")
+
+
+def validate_custom_field_ownership(export, name="export"):
+    """Each ordinary field names one existing owner through objectType and objectId.
+
+    Owners resolve against shared members and anchors only. Placement in the tree
+    is not consulted. Relationship-label fields are the only fields without an owner.
+    Feed imports do not call this and keep fieldIds.
+    """
+    account = _acct(export)
+    owners = {("member", member["memberId"]) for member in account["members"]}
+    owners.update((anchor["objectType"], anchor["anchorId"]) for anchor in account["anchors"])
+
+    holders = list(account["members"]) + list(account["anchors"])
+    for node in walk_tree(account.get("tree")):
+        holders.append(node)
+        holders.extend(node.get("members") or [])
+    for rec in holders:
+        assert "fieldIds" not in rec, (
+            f"{name}: fieldIds is not allowed; custom fields name their owner with objectId and objectType")
+
+    fields = account.get("customFields") or []
+    field_ids = ids_in(fields, "fieldId")
+    assert len(field_ids) == len(fields), f"{name}: duplicate fieldId"
+    relationship_fields = {rel.get("fieldId") for rel in account.get("relationships") or []}
+    for rec in fields:
+        fid = rec["fieldId"]
+        present = [key for key in CUSTOM_FIELD_OWNERSHIP_KEYS if key in rec]
+        if fid in relationship_fields:
+            assert not present, f"{name}: relationship field {fid} must not have an owner"
+            continue
+        assert len(present) == len(CUSTOM_FIELD_OWNERSHIP_KEYS), (
+            f"{name}: custom field {fid} requires customFieldTypeCode, objectId, and objectType")
+        code, object_id, object_type = (rec[key] for key in CUSTOM_FIELD_OWNERSHIP_KEYS)
+        assert type(code) is int and code in CUSTOM_FIELD_OWNER_TYPES, (
+            f"{name}: custom field {fid} has unsupported customFieldTypeCode {code!r}")
+        assert isinstance(object_type, str) and object_type in CUSTOM_FIELD_OWNER_TYPES[code], (
+            f"{name}: custom field {fid} type {code} cannot be owned by objectType {object_type!r}")
+        assert isinstance(object_id, str) and object_id, (
+            f"{name}: custom field {fid} objectId must be an id")
+        assert (object_type, object_id) in owners, (
+            f"{name}: custom field {fid} owner {object_type} {object_id} missing")
 
 
 def validate_member_note_ownership(export, name="export"):
@@ -1783,6 +1854,7 @@ def validate_export(export, name="export"):
     validate_schema(export, name)
     validate_unique_memberships(export, name)
     validate_references(export, name)
+    validate_custom_field_ownership(export, name)
     validate_member_note_ownership(export, name)
     validate_topology(export, name)
 

@@ -18,7 +18,6 @@
         "displayName": "Popeye",
         "isArchived": false,
         "pronouns": "he/him",
-        "fieldIds": [],
         "noteIds": [
           "note-001"
         ],
@@ -31,7 +30,6 @@
         "displayName": "Gilligan",
         "isArchived": false,
         "pronouns": "he/him",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -42,7 +40,6 @@
         "displayName": "Mickey",
         "isArchived": false,
         "pronouns": "he/him",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -53,7 +50,6 @@
         "displayName": "Minnie",
         "isArchived": false,
         "pronouns": "she/her",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       }

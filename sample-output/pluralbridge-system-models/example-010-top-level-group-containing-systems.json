@@ -18,7 +18,6 @@
         "displayName": "A",
         "isArchived": false,
         "pronouns": "she/her",
-        "fieldIds": [],
         "noteIds": [
           "note-001"
         ],
@@ -31,7 +30,6 @@
         "displayName": "E",
         "isArchived": false,
         "pronouns": "they/them",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -42,7 +40,6 @@
         "displayName": "I",
         "isArchived": false,
         "pronouns": "she/they",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -53,7 +50,6 @@
         "displayName": "O",
         "isArchived": false,
         "pronouns": "he/they",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -64,7 +60,6 @@
         "displayName": "W",
         "isArchived": false,
         "pronouns": "they/them",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -75,7 +70,6 @@
         "displayName": "X",
         "isArchived": false,
         "pronouns": "she/her",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -86,7 +80,6 @@
         "displayName": "Y",
         "isArchived": false,
         "pronouns": "he/him",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -97,7 +90,6 @@
         "displayName": "Z",
         "isArchived": false,
         "pronouns": "they/them",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       }

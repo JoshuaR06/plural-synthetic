@@ -176,7 +176,7 @@ reference and not a thirteenth canonical model.
 
 Shared members and anchors live in account-level peer collections. Tree nodes reference anchors;
 member occurrences reference shared members. Nesting is containment; array order is display
-order. Notes belong to members through `account.members[].noteIds`. These twelve exports do not include a `memberNotes` collection. `validate_export` rejects `noteIds` on a System, Place, or Group anchor. Fields are associated through `fieldIds`.
+order. Notes belong to members through `account.members[].noteIds`. These twelve exports do not include a `memberNotes` collection. `validate_export` rejects `noteIds` on a System, Place, or Group anchor. Each ordinary custom field names its owner in `objectId` and `objectType`: type 5 fields belong to a Member and type 6 fields to a System, Group, or Place.
 Directed structure uses `account.relationships` (`sourceAnchorId`, `fieldId`, `targetAnchorId`).
 The label comes from the referenced custom field's `fieldName`. Reverse direction is a separate
 row. A null target is literal JSON `null`. Display combines labels for the same source/target and

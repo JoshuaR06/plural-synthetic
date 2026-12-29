@@ -5,14 +5,12 @@
       {
         "memberId": "member-A",
         "displayName": "Member A",
-        "fieldIds": ["field-1"],
         "noteIds": [],
 		"fronting": true
       },
       {
         "memberId": "member-B",
         "displayName": "Member B",
-        "fieldIds": [],
         "noteIds": ["note-1"],
 		"fronting": false
       }
@@ -33,8 +31,11 @@
     "customFields": [
       {
         "fieldId": "field-1",
-        "fieldName": "related",
-        "description": "Relationship label for related anchors",
+        "customFieldTypeCode": 5,
+        "objectId": "member-A",
+        "objectType": "member",
+        "fieldName": "Member Role",
+        "description": "Synthetic custom field owned by Member A.",
         "visibility": {
           "mode": "inherit"
         },

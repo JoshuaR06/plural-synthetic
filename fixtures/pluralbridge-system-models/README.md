@@ -50,7 +50,7 @@ Each example is one `account` with shared peer collections and a hierarchical `t
 - Tree nodes reference anchors; member occurrences reference shared members. Repeated occurrences retain one shared member identity. A member occurrence may sit under a System, a Group, or a Place.
 - Nesting expresses containment; array position expresses display order.
 - Account notes live in `account.notes[]`. These twelve fixtures associate each note with exactly one member through `account.members[].noteIds`. There is no `memberNotes` collection. `validate_export` rejects `noteIds` on a System, Place, or Group anchor. Assignments: 001 `note-001` → `member-001`; 002 `note-001` → `member-003`; 003–005 and 007–008 `note-001` → `member-001` and `note-002` → `member-003`; 006 `note-001` → `member-001` and `note-002` → `member-004`; 009 `note-001` → `member-001`, `note-002` → `member-003`, and `note-003` → `member-004`; 010 and 011 `note-001` → `member-001`. Every other member has `"noteIds": []`. No anchor in these files has `noteIds`; an empty anchor list is omitted. Example 012 omits `notes` and still writes `"noteIds": []` on each of its four members.
-- Custom fields are associated through `fieldIds`.
+- Each ordinary custom field in `account.customFields[]` names its owner with `customFieldTypeCode`, `objectId`, and `objectType`. Type 5 fields belong to a Member (`objectType` `member`). Type 6 fields belong to an Anchor (`system`, `group`, or `place`). Ownership does not depend on placement or membership. Examples 001–009 have eleven System-owned fields. Example 001 also gives member A one field, although A appears under three anchors. Example 012 has Member, Group, and Place owners and no System. Examples 010 and 011 omit `customFields`.
 - Notes, custom fields, and each tree member occurrence carry `visibility` and `permissions`. Shared `account.members[]` records keep member-wide data, including `fronting`, and do not carry occurrence settings.
 - Current fronting is a Boolean on the shared member and applies across every occurrence, independently of focused anchor. For examples 001–011 it is true when that member appears in a current front-history event (`endedAt` is null and `isLive` is true). Example 12 records `false` for all four members as an explicit fixture decision and has no front-history collection.
 - Directed graph records live in `account.relationships[]`. Field definitions, worked JSON, display rules, and the results for Examples 004, 005, 007, 008, and 009 are under [Field-level relationship encoding](#field-level-relationship-encoding). Empty `relationships` collections are omitted.
@@ -110,7 +110,7 @@ Day Team (`system-001`) and Night Team (`system-002`) are peer Systems. Reciproc
 ]
 ```
 
-`sourceAnchorId` `system-001` is Day Team; `system-002` is Night Team. Day Team's `fieldIds` lists only `custom-field-001` (System Role). Night Team has no `fieldIds`. `custom-field-sibling` is referenced through these rows and is not copied onto either anchor to render the relationship.
+`sourceAnchorId` `system-001` is Day Team; `system-002` is Night Team. Day Team owns only `custom-field-001` (System Role). Night Team owns no custom field. `custom-field-sibling` is referenced through these rows and has no owner.
 
 ### Null-target labels (Example 007)
 
@@ -133,7 +133,7 @@ North Wing (`system-002`) records `evolving` and `unknown` as two separate rows,
 ]
 ```
 
-The labels come from `customFields` entries whose `fieldName` values are `evolving` and `unknown`. Neither id appears on The Harbor's or North Wing's `fieldIds`. The Harbor is a peer root, not a relationship target.
+The labels come from `customFields` entries whose `fieldName` values are `evolving` and `unknown`. Neither field has an owner. The Harbor is a peer root, not a relationship target.
 
 ### Display combination
 
@@ -145,7 +145,7 @@ The form `sibling, evolving->B` is illustrative: it is how two labels on one sou
 
 Nesting in `account.tree` supplies containment and display order. Relationship rows do not move, parent, or reorder anchors. Example 003 nests The Workshop under Main House, after Main House Group, and has no relationship rows. Examples 001, 002, 006, and 010–012 also omit `relationships`.
 
-Relationship-label fields are referenced through relationship rows. They are not added to `anchor.fieldIds` merely to render the relationship. Payload-bearing fields such as Example 004's `custom-field-001` remain on `fieldIds` independently.
+Relationship-label fields are referenced through relationship rows and carry no ownership properties. Payload-bearing fields such as Example 004's `custom-field-001` name their owner independently.
 
 Structural member membership is a tree occurrence under the owning System, Group, or Place. Graph relationships do not grant access.
 
@@ -190,6 +190,8 @@ Encode exactly the three directed edges drawn here. Do not add B related -> A, C
 Central Hub is a root Place. It contains the Harbor and Main House Groups; Main House contains the Waiting Room Place. These placements are the tree. Popeye and Gilligan belong to Harbor; Mickey and Minnie belong to Waiting Room. Minnie is not also listed under Harbor.
 
 There are no Systems or System relationships in this example. Notes and front-history collections are omitted because the example specifies no individual records for them. Shared members still carry explicit `fronting: false` as a fixture decision. No System is invented to support these anchors.
+
+Three synthetic custom fields show ownership without a System: `custom-field-001` belongs to Popeye (type 5), `custom-field-002` to The Harbor Group (type 6), and `custom-field-003` to the Central Hub Place (type 6).
 
 ## Verified generation
 

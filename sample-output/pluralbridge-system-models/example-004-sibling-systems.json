@@ -18,7 +18,6 @@
         "displayName": "A",
         "isArchived": false,
         "pronouns": "she/her",
-        "fieldIds": [],
         "noteIds": [
           "note-001"
         ],
@@ -31,7 +30,6 @@
         "displayName": "B",
         "isArchived": false,
         "pronouns": "they/them",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -42,7 +40,6 @@
         "displayName": "C",
         "isArchived": false,
         "pronouns": "she/they",
-        "fieldIds": [],
         "noteIds": [
           "note-002"
         ],
@@ -55,7 +52,6 @@
         "displayName": "D",
         "isArchived": false,
         "pronouns": "he/they",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": true
       }
@@ -89,9 +85,12 @@
     "customFields": [
       {
         "fieldId": "custom-field-001",
+        "customFieldTypeCode": 6,
         "description": "Synthetic custom field defined in Day Team.",
         "fieldName": "System Role",
         "fieldType": "text",
+        "objectId": "system-001",
+        "objectType": "system",
         "supportsMarkdown": false,
         "visibility": {
           "mode": "inherit"
@@ -117,10 +116,7 @@
         "objectType": "system",
         "color": "#8367ea",
         "description": "Root-level System operating in parallel with Night Team.",
-        "name": "Day Team",
-        "fieldIds": [
-          "custom-field-001"
-        ]
+        "name": "Day Team"
       },
       {
         "anchorId": "system-002",

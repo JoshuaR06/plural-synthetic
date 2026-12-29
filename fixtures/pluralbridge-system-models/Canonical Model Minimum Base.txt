@@ -282,7 +282,7 @@ Account
 └── Front history
 Members can be organized through Groups and Places without requiring a System.
 
-Encoding: This example has no relationship rows. Containment is the tree.
+Encoding: This example has no relationship rows. Containment is the tree. Three synthetic custom fields show ownership without a System: Popeye owns a type 5 field, and The Harbor Group and the Central Hub Place each own a type 6 field.
 
 DESIGN RULES
 ------------
@@ -330,7 +330,8 @@ Settled JSON shape
 - Tree nodes reference anchors; member occurrences reference shared members.
 - Nesting expresses containment; array position expresses display order.
 - Repeated member occurrences retain one shared member identity.
-- Notes belong to members through noteIds; fields are associated through fieldIds.
+- Notes belong to members through noteIds.
+- An ordinary custom field names its owner with customFieldTypeCode, objectId, and objectType. Type 5 fields belong to a Member. Type 6 fields belong to an Anchor of type system, group, or place. Ownership is independent of placement and membership.
 - Notes and custom fields carry visibility and permissions.
 - Each tree member occurrence carries its own visibility and permissions.
 - Current fronting is a Boolean on the shared member and applies across every occurrence, independently of focused anchor.
@@ -352,7 +353,7 @@ Relationship records live in account.relationships:
 - Reverse direction requires its own row.
 - A null target is literal JSON null.
 - Display combines labels for the same source/target; append ->Target only when a target exists.
-- Relationship-label fields are referenced by relationship rows; they are not added to anchor.fieldIds merely for relationship rendering.
+- Relationship-label fields are referenced by relationship rows and carry no ownership properties.
 - Root and child graph records are omitted; nesting expresses parent/child containment.
 - When no relationship rows remain, omit the relationships collection.
 

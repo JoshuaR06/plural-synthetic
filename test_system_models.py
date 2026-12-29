@@ -9,6 +9,7 @@ of that set. They do not run generate.py --out and they do not read feed output.
 The feed note tests parse small in-memory feeds. They do not write files.
 """
 import copy
+import hashlib
 import importlib.util
 import json
 import tempfile
@@ -57,7 +58,7 @@ class SystemModelGenerationTests(unittest.TestCase):
                 if name.endswith("example-012-non-system-anchors.json"):
                     self.assertNotIn("notes", account)
                     self.assertNotIn("frontHistory", account)
-                    self.assertNotIn("customFields", account)
+                    self.assertIn("customFields", account)
                 if name.endswith("example-011-top-level-place-containing-systems.json"):
                     self.assertEqual(system_models._anchors_of_type(obj, "group"), [])
                 if name.endswith("example-010-top-level-group-containing-systems.json"):
@@ -203,8 +204,9 @@ class SystemModelGenerationTests(unittest.TestCase):
         account = obj["account"]
         self.assertEqual(system_models._anchors_of_type(obj, "system"), [])
         for key in ("memberships", "relationships", "notes", "frontHistory",
-                    "customFields", "privacyBuckets", "visibilityScopes"):
+                    "privacyBuckets", "visibilityScopes"):
             self.assertNotIn(key, account)
+        self.assertIn("customFields", account)
         tree = system_models._tree_index(obj)
         self.assertEqual(system_models._child_ids(tree["place-001"]), ["group-001", "group-002"])
         self.assertEqual(system_models._child_ids(tree["group-002"]), ["place-002"])
@@ -332,9 +334,10 @@ class SystemModelGenerationTests(unittest.TestCase):
                         list(rec),
                         ["relationshipId", "sourceAnchorId", "fieldId", "targetAnchorId"],
                     )
-                for anchor in obj["account"]["anchors"]:
-                    overlap = rel_fields.intersection(anchor.get("fieldIds") or [])
-                    self.assertEqual(overlap, set(), f"{name}: relationship field on {anchor['anchorId']}")
+                fields = {f["fieldId"]: f for f in obj["account"].get("customFields") or []}
+                for field_id in rel_fields:
+                    for key in ("customFieldTypeCode", "objectId", "objectType"):
+                        self.assertNotIn(key, fields[field_id], f"{name}: relationship field {field_id}")
         self.assertEqual(total, 10)
 
         for name, generated in self.exports.items():
@@ -400,6 +403,333 @@ class SystemModelGenerationTests(unittest.TestCase):
                     system_models.structural_facts(generated),
                     system_models.structural_facts(fixture),
                 )
+
+
+# SHA-256 digests recorded from the fixtures at commit 818c75e, before custom-field ownership changed.
+# First: the whole export without account.customFields and without fieldIds on members and anchors.
+# Second: the custom-field records that existed then, without ownership properties.
+BASELINE_DIGESTS = {
+    "example-001-simple-single-system.json": (
+        "b5bf0df176d829afd21ea4d1299f23e91dbd4b2ad41ae90274d5fb2a5a9157a6",
+        "b50d9d52cdc1c5f6bd6d4823ee13a52b0581ea67ec0ed024e3f655cd7589795d",
+    ),
+    "example-002-multiple-top-level-systems.json": (
+        "512879f402ba468c4fc61de2dcfb299abdf583b798affad1e0a18eeb4da29d65",
+        "138cc31928ae89b424f9cd6666d73ec60813a48dfe06cb6c4a8cb4c4c074a55e",
+    ),
+    "example-003-parent-child-system.json": (
+        "b23c125fc1c865df37fef096cfe7732fc353ca99a804060cadafb2f54f8e0639",
+        "df0a8c74277e19c986a444c2041b955b2b7d4eff84dcbe3a20b51544ff84b6f0",
+    ),
+    "example-004-sibling-systems.json": (
+        "ef290465547d850c8ffc238c6f995a37985e6a0443844dfc162c1e9ac596b7f8",
+        "7f0e42f62ae55f1ef5d9f29709e045070f0552e3a85bce0ba094475471defd97",
+    ),
+    "example-005-related-systems.json": (
+        "c9bd3cff3ef480284f268ebedf6e7953b78809485f07240114e123988930923f",
+        "a276847fe75d460d509496f91d9597fef261ddbe135ee21b7413d526f769278f",
+    ),
+    "example-006-subsystem.json": (
+        "1dd2b919425468574cdf92906d36b54dfc03a7557c27477fdc9f5a5bc4ead572",
+        "d4a5c50f90dc252910219e0ea266c4d554b5ea0ee0310ef1c1721e37e3013e7c",
+    ),
+    "example-007-evolving-uncertain-relationship.json": (
+        "b685de3da6444a8550b2432ace04d26ebd66d748e9310500dce112ab32a75263",
+        "55fff691f9b618ff4341573ba547043063e31f20d08a03826842c9d148b3829d",
+    ),
+    "example-008-archived-system.json": (
+        "02f3f4e9f6d2cd38e192035836db8525f079044a7cf6e5af753061f9b94831fb",
+        "3b0509899d0880ef60fcbdfa81d446c423e435de1e45008b4f2ba3430adf8c49",
+    ),
+    "example-009-non-tree-graph.json": (
+        "1ebe2a34d02e1459d4d24c91786efa923d8132abcd2b5958d0c5c4f7e06f3768",
+        "95d6294312ed3ae9e04e90e186e91dbed1ac7897666a2978386c7ec74582d1e5",
+    ),
+    "example-010-top-level-group-containing-systems.json": (
+        "a1dc708e4953829ef20afd2f2f5039643ce6c1761a253ba324c0fa1ceb9f3cd6",
+        "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    ),
+    "example-011-top-level-place-containing-systems.json": (
+        "80e219fc3fddcf145f2e151f10f62fe314b7e83f900cd4990c9194792b25ac0b",
+        "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    ),
+    "example-012-non-system-anchors.json": (
+        "0cd8239621afdaeaa77a7cce6545a195812b245eed840c7ba1ff1070eb52ffb5",
+        "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    ),
+}
+
+OWNERSHIP_KEYS = ("customFieldTypeCode", "objectType", "objectId")
+OWNED_FIELD_KEY_ORDER = [
+    "fieldId", "customFieldTypeCode", "description", "fieldName", "fieldType",
+    "objectId", "objectType", "supportsMarkdown", "visibility", "permissions",
+]
+EXAMPLE_001 = "example-001-simple-single-system.json"
+EXAMPLE_004 = "example-004-sibling-systems.json"
+EXAMPLE_012 = "example-012-non-system-anchors.json"
+
+_SYSTEM_1 = ("custom-field-001", 6, "system", "system-001")
+_SYSTEM_2 = ("custom-field-002", 6, "system", "system-002")
+# exampleId -> [(fieldId, customFieldTypeCode, objectType, objectId)] in serialized order.
+EXPECTED_FIELD_OWNERS = {
+    "example-001": [_SYSTEM_1, ("custom-field-002", 5, "member", "member-001")],
+    "example-002": [_SYSTEM_1, _SYSTEM_2],
+    "example-003": [_SYSTEM_1],
+    "example-004": [_SYSTEM_1],
+    "example-005": [_SYSTEM_1, _SYSTEM_2],
+    "example-006": [_SYSTEM_1],
+    "example-007": [_SYSTEM_1],
+    "example-008": [_SYSTEM_1],
+    "example-009": [_SYSTEM_1],
+    "example-010": [],
+    "example-011": [],
+    "example-012": [
+        ("custom-field-001", 5, "member", "member-001"),
+        ("custom-field-002", 6, "group", "group-001"),
+        ("custom-field-003", 6, "place", "place-001"),
+    ],
+}
+ADDED_FIELDS = {
+    "example-001": {"custom-field-002"},
+    "example-012": {"custom-field-001", "custom-field-002", "custom-field-003"},
+}
+
+
+def _digest(obj):
+    text = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _owned_fields(export):
+    return [f for f in export["account"].get("customFields") or [] if "customFieldTypeCode" in f]
+
+
+def _owner_rows(export):
+    return [(f["fieldId"],) + tuple(f[key] for key in OWNERSHIP_KEYS) for f in _owned_fields(export)]
+
+
+def _owners(export):
+    account = export["account"]
+    owners = {("member", m["memberId"]): m for m in account["members"]}
+    owners.update({(a["objectType"], a["anchorId"]): a for a in account["anchors"]})
+    return owners
+
+
+class CustomFieldOwnershipTests(unittest.TestCase):
+    """Canonical fields name one Member or Anchor owner on the field record."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.exports = generate_system_models()
+        cls.fixtures = {
+            name: json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+            for name in system_models.SYSTEM_MODEL_FILENAMES
+        }
+
+    def _copy(self, name):
+        return copy.deepcopy(self.exports[name])
+
+    def _assert_rejected(self, export, needle):
+        with self.assertRaises(AssertionError) as caught:
+            system_models.validate_custom_field_ownership(export, "probe")
+        self.assertIn(needle, str(caught.exception))
+
+    def test_baseline_models_unchanged(self):
+        self.assertEqual(list(BASELINE_DIGESTS), list(self.exports))
+        for name, (expected, _fields) in BASELINE_DIGESTS.items():
+            for source, exports in (("generated", self.exports), ("fixture", self.fixtures)):
+                with self.subTest(name=name, source=source):
+                    obj = copy.deepcopy(exports[name])
+                    obj["account"].pop("customFields", None)
+                    self.assertEqual(_digest(obj), expected)
+
+    def test_baseline_field_content_unchanged(self):
+        for name, (_model, expected) in BASELINE_DIGESTS.items():
+            for source, exports in (("generated", self.exports), ("fixture", self.fixtures)):
+                with self.subTest(name=name, source=source):
+                    obj = exports[name]
+                    added = ADDED_FIELDS.get(obj["pluralBridgeExport"]["exampleId"], set())
+                    kept = [
+                        {k: v for k, v in f.items() if k not in OWNERSHIP_KEYS}
+                        for f in obj["account"].get("customFields") or []
+                        if f["fieldId"] not in added
+                    ]
+                    self.assertEqual(_digest(kept), expected)
+
+    def test_example_012_has_zero_systems(self):
+        obj = self.exports[EXAMPLE_012]
+        self.assertEqual(system_models._anchors_of_type(obj, "system"), [])
+        self.assertEqual({a["objectType"] for a in obj["account"]["anchors"]}, {"group", "place"})
+        owners = _owners(obj)
+        resolved = []
+        for f in _owned_fields(obj):
+            owner = owners[(f["objectType"], f["objectId"])]
+            resolved.append((f["objectType"], owner.get("displayName") or owner["name"]))
+        self.assertEqual(resolved, [("member", "Popeye"), ("group", "The Harbor"), ("place", "Central Hub")])
+
+    def test_all_owner_types_present(self):
+        found = [(row[1], row[2]) for obj in self.fixtures.values() for row in _owner_rows(obj)]
+        self.assertEqual(
+            {pair: found.count(pair) for pair in set(found)},
+            {(5, "member"): 2, (6, "system"): 11, (6, "group"): 1, (6, "place"): 1},
+        )
+        self.assertEqual(system_models.CUSTOM_FIELD_TYPE_CODES, {
+            1: "Relationship (Myself)", 2: "Relationship (Other)", 3: "Visibility",
+            4: "Permissions", 5: "Member", 6: "Anchor", 7: "Custom",
+        })
+
+    def test_ownership_matches_expected(self):
+        seen = []
+        for name, obj in self.exports.items():
+            with self.subTest(name=name):
+                example_id = obj["pluralBridgeExport"]["exampleId"]
+                seen.append(example_id)
+                self.assertEqual(_owner_rows(obj), EXPECTED_FIELD_OWNERS[example_id])
+                owners = _owners(obj)
+                for _fid, _code, object_type, object_id in _owner_rows(obj):
+                    self.assertIn((object_type, object_id), owners)
+                system_models.validate_custom_field_ownership(obj, name)
+                self.assertNotIn('"fieldIds"', dump_system_model(obj))
+        self.assertEqual(seen, list(EXPECTED_FIELD_OWNERS))
+
+    def test_invalid_ownership_rejected(self):
+        def changed(index, **changes):
+            obj = self._copy(EXAMPLE_012)
+            obj["account"]["customFields"][index].update(changes)
+            return obj
+
+        for key in OWNERSHIP_KEYS:
+            with self.subTest(missing=key):
+                obj = self._copy(EXAMPLE_012)
+                del obj["account"]["customFields"][0][key]
+                self._assert_rejected(obj, "requires customFieldTypeCode")
+        obj = self._copy(EXAMPLE_012)
+        for key in OWNERSHIP_KEYS:
+            del obj["account"]["customFields"][0][key]
+        self._assert_rejected(obj, "requires customFieldTypeCode")
+
+        cases = [
+            (0, {"customFieldTypeCode": code}, "unsupported customFieldTypeCode")
+            for code in (None, 0, 1, 2, 3, 4, 7, 8, "5", 5.0, True)
+        ] + [
+            (0, {"objectType": None}, "cannot be owned"),
+            (0, {"objectType": ["member"]}, "cannot be owned"),
+            (0, {"objectType": "group", "objectId": "group-001"}, "cannot be owned"),
+            (1, {"objectType": "member", "objectId": "member-001"}, "cannot be owned"),
+            (1, {"objectType": "account", "objectId": "account-012"}, "cannot be owned"),
+            (1, {"objectType": "Group"}, "cannot be owned"),
+            (0, {"objectId": None}, "objectId must be an id"),
+            (0, {"objectId": ""}, "objectId must be an id"),
+            (0, {"objectId": ["member-001"]}, "objectId must be an id"),
+            (1, {"objectType": "place"}, "owner place group-001 missing"),
+            (1, {"objectType": "system"}, "owner system group-001 missing"),
+            (0, {"objectId": "group-001"}, "owner member group-001 missing"),
+            (0, {"objectId": "member-999"}, "owner member member-999 missing"),
+            (2, {"objectId": "place-999"}, "owner place place-999 missing"),
+            (1, {"fieldId": "custom-field-001"}, "duplicate fieldId"),
+        ]
+        for index, changes, needle in cases:
+            with self.subTest(changes=changes):
+                self._assert_rejected(changed(index, **changes), needle)
+
+        holders = (
+            lambda a: a["members"][0],
+            lambda a: a["anchors"][0],
+            lambda a: a["tree"][0],
+            lambda a: a["tree"][0]["children"][0]["members"][0],
+        )
+        for position, holder in enumerate(holders):
+            with self.subTest(holder=position):
+                obj = self._copy(EXAMPLE_012)
+                holder(obj["account"])["fieldIds"] = []
+                self._assert_rejected(obj, "fieldIds is not allowed")
+
+        obj = self._copy(EXAMPLE_004)
+        obj["account"]["relationships"][0]["fieldId"] = "custom-field-001"
+        self._assert_rejected(obj, "relationship field custom-field-001 must not have an owner")
+        with self.assertRaises(AssertionError):
+            system_models.validate_export(obj)
+
+        with self.assertRaises(AssertionError):
+            system_models.field_rec("custom-field-009", "Bad", "Bad owner.", "account", "account-001")
+        spec = system_models.spec_001()
+        spec["system_links"].append(("system-001", "customField", "custom-field-001", "defined-in-system"))
+        with self.assertRaises(AssertionError):
+            system_models.assemble(spec)
+        spec = system_models.spec_012()
+        spec["account_links"].append(("account-012", "customField", "custom-field-001", "scoped-to-account"))
+        with self.assertRaises(AssertionError):
+            system_models.assemble(spec)
+
+    def test_repeated_placements_keep_one_field(self):
+        obj = self.exports[EXAMPLE_001]
+        placements = [
+            (node["anchorId"], occ)
+            for node in system_models.walk_tree(obj["account"]["tree"])
+            for occ in node["members"] if occ["memberId"] == "member-001"
+        ]
+        self.assertEqual([anchor for anchor, _occ in placements], ["system-001", "group-001", "group-003"])
+        for _anchor, occ in placements:
+            self.assertEqual(set(occ), {"memberId", "visibility", "permissions"})
+        owned = [row for row in _owner_rows(obj) if row[2:] == ("member", "member-001")]
+        self.assertEqual(owned, [("custom-field-002", 5, "member", "member-001")])
+        self.assertEqual(dump_system_model(obj).count('"custom-field-002"'), 1)
+
+    def test_ownership_independent_of_placement(self):
+        expected = self.exports[EXAMPLE_012]["account"]["customFields"]
+
+        moved = system_models.spec_012()
+        moved["group_memberships"] = [("group-002", "member-001", 1)]
+        moved["place_memberships"] = [("place-001", "member-001", 1)]
+        moved["account_placements"] = [
+            ("account-012", "group", "group-001", "account", "account-012", 1),
+            ("account-012", "place", "place-001", "group", "group-001", 1),
+        ]
+        unplaced = system_models.spec_012()
+        unplaced["group_memberships"] = []
+        unplaced["place_memberships"] = []
+        for spec in (moved, unplaced):
+            obj = system_models.assemble(spec)
+            self.assertNotEqual(obj["account"]["tree"], self.exports[EXAMPLE_012]["account"]["tree"])
+            self.assertEqual(obj["account"]["customFields"], expected)
+            system_models.validate_references(obj)
+            system_models.validate_custom_field_ownership(obj)
+
+        empty_tree = self._copy(EXAMPLE_012)
+        empty_tree["account"]["tree"] = []
+        system_models.validate_custom_field_ownership(empty_tree)
+
+    def test_owner_resolved_by_type_and_id(self):
+        spec = system_models.spec_012()
+        spec["members"][0]["memberId"] = "shared-id"
+        spec["explicit_fronting"]["shared-id"] = spec["explicit_fronting"].pop("member-001")
+        spec["group_memberships"][0] = ("group-001", "shared-id", 1)
+        spec["places"][1]["placeId"] = "shared-id"
+        spec["account_placements"][3] = ("account-012", "place", "shared-id", "group", "group-002", 1)
+        spec["place_memberships"] = [("shared-id", "member-003", 1)]
+        spec["custom_fields"] = [
+            system_models.field_rec("custom-field-001", "One", "Member field.", "member", "shared-id"),
+            system_models.field_rec("custom-field-002", "Two", "Place field.", "place", "shared-id"),
+        ]
+        obj = system_models.assemble(spec)
+        system_models.validate_references(obj)
+        system_models.validate_custom_field_ownership(obj)
+        self.assertEqual(_owner_rows(obj), [
+            ("custom-field-001", 5, "member", "shared-id"),
+            ("custom-field-002", 6, "place", "shared-id"),
+        ])
+        obj["account"]["customFields"][1]["objectType"] = "group"
+        self._assert_rejected(obj, "owner group shared-id missing")
+
+    def test_ownership_generation_is_deterministic(self):
+        again = generate_system_models()
+        for name, obj in self.exports.items():
+            with self.subTest(name=name):
+                self.assertEqual(dump_system_model(obj), dump_system_model(again[name]))
+                for f in _owned_fields(obj):
+                    self.assertEqual(list(f), OWNED_FIELD_KEY_ORDER)
+        keys = list(self.exports[EXAMPLE_012]["account"])
+        self.assertEqual(keys[keys.index("members"):], ["members", "customFields", "anchors", "tree"])
 
 
 class SimplyPluralRegressionTests(unittest.TestCase):

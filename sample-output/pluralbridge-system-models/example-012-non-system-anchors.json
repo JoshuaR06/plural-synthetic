@@ -15,7 +15,6 @@
         "memberId": "member-001",
         "displayName": "Popeye",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -23,7 +22,6 @@
         "memberId": "member-002",
         "displayName": "Gilligan",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -31,7 +29,6 @@
         "memberId": "member-003",
         "displayName": "Mickey",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -39,9 +36,58 @@
         "memberId": "member-004",
         "displayName": "Minnie",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
+      }
+    ],
+    "customFields": [
+      {
+        "fieldId": "custom-field-001",
+        "customFieldTypeCode": 5,
+        "description": "Synthetic custom field owned by Popeye.",
+        "fieldName": "Member Role",
+        "fieldType": "text",
+        "objectId": "member-001",
+        "objectType": "member",
+        "supportsMarkdown": false,
+        "visibility": {
+          "mode": "inherit"
+        },
+        "permissions": {
+          "mode": "inherit"
+        }
+      },
+      {
+        "fieldId": "custom-field-002",
+        "customFieldTypeCode": 6,
+        "description": "Synthetic custom field owned by The Harbor group.",
+        "fieldName": "Group Purpose",
+        "fieldType": "text",
+        "objectId": "group-001",
+        "objectType": "group",
+        "supportsMarkdown": false,
+        "visibility": {
+          "mode": "inherit"
+        },
+        "permissions": {
+          "mode": "inherit"
+        }
+      },
+      {
+        "fieldId": "custom-field-003",
+        "customFieldTypeCode": 6,
+        "description": "Synthetic custom field owned by the Central Hub place.",
+        "fieldName": "Place Purpose",
+        "fieldType": "text",
+        "objectId": "place-001",
+        "objectType": "place",
+        "supportsMarkdown": false,
+        "visibility": {
+          "mode": "inherit"
+        },
+        "permissions": {
+          "mode": "inherit"
+        }
       }
     ],
     "anchors": [
