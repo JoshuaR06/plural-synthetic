@@ -25,8 +25,8 @@ Identifiers and references are scoped to the single account in the document.
 | `accountId` | `account.accountId` | Not referenced by other records in this JSON. |
 | `memberId` | `account.members[].memberId` | Tree member occurrences, `account.frontHistory[].memberIds`, and `objectId` on type 5 custom fields. |
 | `noteId` | `account.notes[].noteId` | Member `noteIds`. Canonical validation rejects anchor `noteIds`. |
-| `fieldId` | `account.customFields[].fieldId` | Relationship `fieldId`. |
-| `anchorId` | `account.anchors[].anchorId` | Tree nodes, relationship `sourceAnchorId`, non-null relationship `targetAnchorId`, and `objectId` on type 6 custom fields. |
+| `fieldId` | `account.customFields[].fieldId` | Feed-import field references. Canonical relationship rows do not use `fieldId`. |
+| `anchorId` | `account.anchors[].anchorId` | Tree nodes, canonical relationship endpoints whose object type is `system`, `group`, or `place`, and `objectId` on type 6 custom fields. |
 | `relationshipId` | `account.relationships[].relationshipId` | Not referenced by other records. |
 | `frontHistoryId` | `account.frontHistory[].frontHistoryId` | Not referenced by other records. |
 
@@ -34,10 +34,10 @@ Shared member payload is stored once in `account.members[]`. A tree occurrence r
 
 - `noteIds` on a shared member associates that member with account notes. There is no `memberNotes` collection. `validate_export` rejects `noteIds` on a System, Place, or Group anchor, so those lists are invalid for the twelve canonical exports. An empty member list is kept. An empty anchor list is omitted. A feed import may still record `noteIds` on the anchor that cited the note; that path checks references and does not call `validate_export`.
 - An ordinary custom field identifies its single owner with `objectId` and `objectType`. Canonical members, anchors, tree nodes, and occurrences do not carry `fieldIds`. Feed imports still write `fieldIds` on members and anchors; that path checks references and does not call `validate_export`.
-- Relationship `fieldId` selects the field whose `fieldName` supplies the relationship label.
-- A relationship-label field carries no ownership properties.
+- A canonical relationship row references a global type 1 or type 2 definition through `customFieldTypeCode` and `relationshipTypeCode`.
+- Global relationship definitions are not account-owned custom fields.
 
-A relationship target is an anchor identifier or literal JSON `null`. It is never `0`, `""`, or `"null"`.
+A type 1 target is literal JSON `null`. A type 2 target names an endpoint. Target values are never `0`, `""`, or `"null"`.
 
 Tree nesting expresses containment. Array order in `tree`, `children`, and occurrence `members` expresses display order. Relationship rows do not reposition anchors.
 
@@ -103,10 +103,10 @@ The following example shows the collections together to identify their locations
 | `username` | string | Account username. | Present in all twelve examples. |
 | `members` | array | Shared member records. | Present and non-empty in all twelve examples. Empty-account behavior unresolved. |
 | `notes` | array | Account-owned note records, associated with members through `noteIds`. | Present in 001–011; omitted in 012. Omitted when empty. |
-| `customFields` | array | Custom fields owned by a Member or Anchor, and relationship-label fields. | Present in 001–009 and 012; omitted in 010–011. Omitted when empty. |
+| `customFields` | array | Custom fields owned by a Member or Anchor. | Present in 001–009 and 012; omitted in 010–011. Omitted when empty. |
 | `anchors` | array | Shared System, Group, and Place records. | Present and non-empty in all twelve examples. Empty-account behavior unresolved. |
 | `tree` | array | Root anchor placements and their nested structure. | Present and non-empty in all twelve examples. Empty-account behavior unresolved. |
-| `relationships` | array | Directed relationship records and standalone labels. | Present in 004, 005, 007, 008, and 009. Omitted when empty. |
+| `relationships` | array | Type 1 Myself rows and type 2 Other rows. | Present in 004, 005, 007, 008, and 009. Omitted when empty. |
 | `frontHistory` | array | Historical and current fronting events. | Present in 001–011; omitted in 012. Omitted when empty. |
 
 The twelve canonical examples do not include account-level `permissions` or `visibility`. Feed imports do. See **Feed-import account settings**.
@@ -135,7 +135,7 @@ One shared record per member. Member-wide payload applies wherever that member a
 | `memberId` | string | Member identity, unique within the account’s member collection. | Present on every member. |
 | `displayName` | string | Member display name. | Present on every member. |
 | `fronting` | boolean | Current fronting state across every occurrence of this member, independent of focused anchor. | Present on every member. |
-| `isArchived` | boolean | Member archive flag. Independent of an anchor’s archive state. | Present on every member. True on Example 008 members 003 and 004. |
+| `isArchived` | boolean | Member archive flag. This is Member archival; it is not stored as a type 1 relationship row. Independent of an anchor’s archive state. | Present on every member. True on Example 008 members 003 and 004. |
 | `fieldIds` | array of string | Feed-import references to custom fields. Invalid in canonical exports. | Absent from the twelve examples. Present on every feed-import member. |
 | `noteIds` | array of string | References to notes associated with this member. | Present on every member. Empty when no notes are associated. |
 | `color` | string | Member color. Observed form: hexadecimal `#rrggbb`. | Present in 001–011; omitted in 012. |
@@ -187,7 +187,7 @@ Note titles and bodies describe the subject of the note. Ownership is the member
 
 **Path:** `$.account.customFields[]`
 
-Ordinary custom fields, each owned by one Member or Anchor, and relationship-label fields share this collection and its identifier namespace.
+Ordinary custom fields, each owned by one Member or Anchor, occupy this collection. Global relationship definitions are not stored here.
 
 Type 6 Anchor field:
 
@@ -217,36 +217,21 @@ Type 5 Member field:
 }
 ```
 
-Relationship-label field:
-
-```json
-{
-  "fieldId": "custom-field-sibling",
-  "fieldName": "sibling",
-  "visibility": {
-    "mode": "inherit"
-  },
-  "permissions": {
-    "mode": "inherit"
-  }
-}
-```
-
 | Field | JSON type | Meaning | Presence / null handling |
 | --- | --- | --- | --- |
 | `fieldId` | string | Field identity, unique within the account’s custom-field collection. | Present on every field. |
-| `customFieldTypeCode` | integer | PluralBridge custom-field type. `5` for a Member field, `6` for an Anchor field. | Required on ordinary fields; absent on relationship-label fields. |
-| `objectId` | string | The owning `memberId` or `anchorId`. | Required on ordinary fields; absent on relationship-label fields. |
-| `objectType` | string | `member` for type 5. `system`, `group`, or `place` for type 6. | Required on ordinary fields; absent on relationship-label fields. |
-| `fieldName` | string | User-visible field label. Supplies the relationship label when referenced by a relationship row. | Present on every field. |
-| `description` | string or null | Stored value of a type 5 or type 6 field. | Present on ordinary fields. Values may be `null`. Omitted on relationship-label fields. |
-| `rank` | integer or null | Display rank of a type 5 or type 6 field. | Present on ordinary fields. `null` is valid. Omitted on relationship-label fields. |
-| `visibility` | object | Visibility settings for this field. | Present on relationship-label fields. Absent on type 5 and type 6 fields. |
-| `permissions` | object | Permission settings for this field. | Present on relationship-label fields. Absent on type 5 and type 6 fields. |
+| `customFieldTypeCode` | integer | PluralBridge custom-field type. `5` for a Member field, `6` for an Anchor field. | Required on every canonical field. |
+| `objectId` | string | The owning `memberId` or `anchorId`. | Required on every canonical field. |
+| `objectType` | string | `member` for type 5. `system`, `group`, or `place` for type 6. | Required on every canonical field. |
+| `fieldName` | string | User-visible field label. | Present on every field. |
+| `description` | string or null | Stored value of a type 5 or type 6 field. | Present on every canonical field. Values may be `null`. |
+| `rank` | integer or null | Display rank of a type 5 or type 6 field. | Present on every canonical field. `null` is valid. |
+| `visibility` | object | Visibility settings for this field. | Absent on type 5 and type 6 fields. |
+| `permissions` | object | Permission settings for this field. | Absent on type 5 and type 6 fields. |
 
 Field identity is established by `fieldId`, not `fieldName`. Labels do not establish identity or uniqueness.
 
-PluralBridge defines seven custom-field type codes: 1 Relationship (Myself), 2 Relationship (Other), 3 Visibility, 4 Permissions, 5 Member, 6 Anchor, and 7 Custom. This format uses only 5 and 6. Type 7 remains reserved and has no canonical record shape.
+PluralBridge defines seven custom-field type codes: 1 Relationship (Myself), 2 Relationship (Other), 3 Visibility, 4 Permissions, 5 Member, 6 Anchor, and 7 Custom. Canonical custom-field records use 5 and 6. Canonical relationship rows reference the global type 1 and type 2 definitions. Type 7 remains reserved and has no canonical record shape.
 
 ### Canonical ownership
 
@@ -255,7 +240,7 @@ PluralBridge defines seven custom-field type codes: 1 Relationship (Myself), 2 R
 - A type 6 field has `objectType` `system`, `group`, or `place`, and its `objectId` must match an anchor in `account.anchors` with that same `objectType`. The three anchor types are equally valid owners, and no System is required.
 - The owner is resolved only from that pair. Placement in the tree and membership do not affect ownership, and the owner type is never inferred from the identifier.
 - A member that appears under several anchors owns one record per field.
-- A field without ownership properties is valid only when a relationship row references it. A relationship row cannot reference an owned field.
+- Every canonical custom field names an owner. Relationship rows do not reference account custom fields.
 
 `validate_custom_field_ownership`, called by `validate_export`, enforces these rules. Feed imports do not use it and keep `fieldIds`.
 
@@ -282,7 +267,7 @@ Type 5 records follow PluralBridge member custom fields. Type 6 uses that same e
 
 **Synthetic generation.** Generated fixtures assign each owner’s fields deterministic ranks 1..n in spec order. Rank is scoped to the owner pair `(objectType, objectId)`. Those positive ranks are a generation choice. A valid stored record may still have a null rank.
 
-**Legacy properties.** Type 5 and type 6 records omit `fieldType`, `supportsMarkdown`, `visibility`, and `permissions`. Relationship-label fields keep inherit settings. Feed imports still write the legacy feed shape, including `fieldIds` and inherit settings; `validate_references` continues to require those settings on every field that is not type 5 or type 6.
+**Legacy properties.** Type 5 and type 6 records omit `fieldType`, `supportsMarkdown`, `visibility`, and `permissions`. Feed imports still write the legacy feed shape, including `fieldIds` and inherit settings; `validate_references` continues to require those settings on every field that is not type 5 or type 6.
 
 Generation emits owned-field keys in the order shown above. `validate_owned_field_records` checks the required keys independently of their order.
 
@@ -346,7 +331,7 @@ Place example:
 | `description` | string | Anchor description. | Present in 001–011; omitted in 012. |
 | `fieldIds` | array of string | Feed-import references to custom fields. Invalid in canonical exports. | Absent from the twelve examples. A feed import may write it on the anchor that cited the field. |
 | `noteIds` | array of string | Anchor note list. Invalid on the twelve canonical exports: `validate_export` rejects it. | Omitted when empty. A feed import may still write it on the anchor that cited the note. |
-| `isArchived` | boolean | Archive flag for this anchor. Independent of the `archived` relationship label and other records’ archive flags. | Present on both Systems and both Groups in Example 008. |
+| `isArchived` | boolean | Archive flag for this anchor. Independent of the type 1 `archived` row and other records’ archive flags. | Present on both Systems and both Groups in Example 008. |
 | `status` | string | System lifecycle state. Observed values: `active`, `archived`. | Present on Example 008 Systems only. |
 | `archivedAt` | string | Archive timestamp. Observed form: UTC timestamp ending in `Z`. | Present on Example 008 Old Map only. |
 | `archivedReason` | string | Reason for archiving. | Present on Example 008 Old Map only. |
@@ -431,8 +416,8 @@ Occurrences do not duplicate the shared member’s `fronting`, `noteIds`, custom
 
 - `$.account.notes[].visibility`
 - `$.account.notes[].permissions`
-- `$.account.customFields[].visibility` on relationship-label fields
-- `$.account.customFields[].permissions` on relationship-label fields
+- `$.account.relationships[].visibility`
+- `$.account.relationships[].permissions`
 - Tree member occurrence `visibility`
 - Tree member occurrence `permissions`
 
@@ -472,46 +457,75 @@ The illustrative shape uses visibility `self`. That token is not in the visibili
 
 **Path:** `$.account.relationships[]`
 
-A directed association from a source anchor through a custom-field label to an optional target anchor.
+A type 1 Myself row or a type 2 Other row. Global definitions are referenced by type code. They are not account-owned custom fields, and no global definition identifier is invented.
+
+Type 2 example:
 
 ```json
 {
   "relationshipId": "relationship-003",
-  "sourceAnchorId": "system-001",
-  "fieldId": "custom-field-sibling",
-  "targetAnchorId": "system-002"
+  "customFieldTypeCode": 2,
+  "relationshipTypeCode": "sibling",
+  "sourceObjectType": "system",
+  "sourceObjectId": "system-001",
+  "targetObjectType": "system",
+  "targetObjectId": "system-002",
+  "visibility": {
+    "mode": "inherit"
+  },
+  "permissions": {
+    "mode": "inherit"
+  }
 }
 ```
 
 | Field | JSON type | Meaning | Presence / null handling |
 | --- | --- | --- | --- |
 | `relationshipId` | string | Identity of this relationship row, unique within the collection. | Present on every row. |
-| `sourceAnchorId` | string | Reference to the source anchor in this account. | Present on every row; never null. |
-| `fieldId` | string | Reference to a custom field in this account. Its `fieldName` supplies the label. | Present on every row; never null. |
-| `targetAnchorId` | string or null | Reference to a target anchor, or literal JSON `null` for a standalone source label. | Always present. |
+| `customFieldTypeCode` | integer | `1` for Myself, `2` for Other. | Present on every row. |
+| `relationshipTypeCode` | string | Global definition code. Type 1: `evolving`, `unknown`, `archived`. Type 2: `friend`, `sibling`, `associated`, `related`. | Present on every row. |
+| `sourceObjectType` | string | `member`, `system`, `group`, or `place`. | Present on every row. |
+| `sourceObjectId` | string | Source `memberId` or `anchorId`. | Present on every row. |
+| `targetObjectType` | string or null | Type 2 target type, or JSON `null` on a type 1 row. | Always present. |
+| `targetObjectId` | string or null | Type 2 target id, or JSON `null` on a type 1 row. | Always present. |
+| `visibility` | object | Relationship visibility. Current synthetic fixtures use inherit. | Present on every canonical row. |
+| `permissions` | object | Relationship permissions. Current synthetic fixtures use inherit. | Present on every canonical row. |
 
-Null-target example:
+Type 1 example:
 
 ```json
 {
   "relationshipId": "relationship-003",
-  "sourceAnchorId": "system-002",
-  "fieldId": "custom-field-evolving",
-  "targetAnchorId": null
+  "customFieldTypeCode": 1,
+  "relationshipTypeCode": "evolving",
+  "sourceObjectType": "system",
+  "sourceObjectId": "system-002",
+  "targetObjectType": null,
+  "targetObjectId": null,
+  "visibility": {
+    "mode": "inherit"
+  },
+  "permissions": {
+    "mode": "inherit"
+  }
 }
 ```
 
 Relationship rules:
 
-- One row identifies one source, one label field, and one optional target.
+- One row identifies one global definition and one source. Type 2 rows also name a target.
 - Reverse direction requires a separate row.
-- Multiple labels require separate rows.
+- Multiple Myself flags require separate rows. The same flag may appear only once on one source.
 - Labels sharing a source and target are combined for display.
-- A non-null target appends `->Target`.
-- Null-target labels have no arrow.
+- A type 2 target appends `->Target`.
+- Type 1 rows have no arrow.
+- Members relate to Members. Anchors relate to Anchors. Friend is Member-only.
+- Member archival uses `isArchived`. Anchor archival uses a type 1 `archived` row.
+- Inherit-only relationship policies are the current synthetic fixture scope. PluralBridge also supports `unset` and `explicit` relationship policies.
 - Relationship rows do not express tree containment.
 - No `root` or `child` relationship rows are emitted.
 - Empty relationship collections are omitted.
+- Feed imports keep `sourceAnchorId`, `fieldId`, and `targetAnchorId`.
 
 Approved example results:
 
@@ -520,7 +534,7 @@ Approved example results:
 | 004 | Day Team `sibling->Night Team`; Night Team `sibling->Day Team`. |
 | 005 | The Harbor `related->The Archive`; The Archive `related->The Harbor`. |
 | 007 | North Wing has separate `evolving` and `unknown` rows, both null-target. |
-| 008 | Old Map has an `archived` null-target row. Archive flags remain independent. |
+| 008 | Old Map has a type 1 `archived` row. Member archival stays on `isArchived`. Archive flags remain independent. |
 | 009 | A `related->B`; B `sibling->C`; C `associated->A`. |
 
 Examples 001, 002, 003, 006, and 010–012 have no relationship rows. The twelve examples contain ten relationship rows in total.
@@ -701,7 +715,7 @@ The current JSON files and the newer generator-feed discussion are not yet fully
 
 4. **Roles and permissions:** Role names and operation permissions must be defined separately. Existing role-like UI values are not an approved operation-permission vocabulary.
 
-5. **Custom-field values:** Type 5 and type 6 owned fields store the value in `description`. Type 7 remains reserved.
+5. **Custom-field values:** Type 5 and type 6 owned fields store the value in `description`. Canonical relationship rows reference global type 1 and type 2 definitions. Type 7 remains reserved.
 
 These are documented gaps. The feed-import setting objects below are the exception: they are written by the proof-of-concept importer and are not present in the twelve examples.
 

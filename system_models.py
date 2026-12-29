@@ -4,12 +4,12 @@
 Each of the twelve canonical configurations is a compact Python spec
 (`spec_001` … `spec_012`). `assemble` expands a spec into one hierarchical
 account: shared members/notes/fields/anchors, a containment `tree`, optional
-field-based `relationships`, and optional `frontHistory`.
+global-definition `relationships`, and optional `frontHistory`.
 
 Spec tuples such as `system_links`, `system_placements`, `group_memberships`,
 and `account_placements` are generation input. They are not copied into the
 serialized JSON. The tree is nesting; graph relationships are a separate
-account-level collection whose labels come from custom fields.
+account-level collection that references global type 1 and type 2 definitions.
 
 This is generation, not JSON embedding: anchors, tree nodes, identifier
 references, inherit settings, and member-wide fronting are created
@@ -100,6 +100,30 @@ OWNED_FIELD_RANK_MAX = 2147483647
 # Tabs are invalid in names. These line breaks are invalid in names and in values.
 OWNED_FIELD_LINE_BREAKS = ("\r", "\n", "\u0085", "\u2028", "\u2029")
 OWNED_FIELD_TYPE_CODES = (5, 6)
+# Global relationship definitions. Unscoped: no account owner and no invented ids.
+RELATIONSHIP_DEFINITIONS = {
+    1: {
+        "evolving": "Evolving",
+        "unknown": "Unknown",
+        "archived": "Archived",
+    },
+    2: {
+        "friend": "Friend",
+        "sibling": "Sibling",
+        "associated": "Associated",
+        "related": "Related",
+    },
+}
+RELATIONSHIP_TYPE_CODES = (1, 2)
+RELATIONSHIP_ENDPOINT_TYPES = ("member", "system", "group", "place")
+RELATIONSHIP_ANCHOR_TYPES = tuple(ANCHOR_ID_FIELDS)
+# Generation emits this key order; validation ignores order.
+RELATIONSHIP_KEYS = (
+    "relationshipId", "customFieldTypeCode", "relationshipTypeCode",
+    "sourceObjectType", "sourceObjectId", "targetObjectType", "targetObjectId",
+    "visibility", "permissions",
+)
+FEED_RELATIONSHIP_KEYS = ("sourceAnchorId", "fieldId", "targetAnchorId")
 
 FIXED_AUDIT = {"createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z"}
 # Both stamps are this constant. assemble does not read the clock.
@@ -253,17 +277,30 @@ def anchor_field_rec(field_id, object_type, object_id, name, value, rank):
     return owned_field_rec(field_id, object_type, object_id, name, value, rank)
 
 
-def relationship_field_rec(field_id, field_name):
-    """Account-owned label field referenced by relationship rows.
-
-    These records carry no ownership properties. Owned payload fields use
-    owned_field_rec.
-    """
+def myself_relationship_rec(relationship_id, type_code, object_type, object_id):
+    """Type 1 Myself row. Target keys are JSON null."""
     return {
-        "fieldId": field_id,
-        "fieldName": field_name,
-        "visibility": {"mode": "inherit"},
-        "permissions": {"mode": "inherit"},
+        "relationshipId": relationship_id,
+        "customFieldTypeCode": 1,
+        "relationshipTypeCode": type_code,
+        "sourceObjectType": object_type,
+        "sourceObjectId": object_id,
+        "targetObjectType": None,
+        "targetObjectId": None,
+    }
+
+
+def other_relationship_rec(
+        relationship_id, type_code, source_type, source_id, target_type, target_id):
+    """Type 2 Other row. Source and target are both required."""
+    return {
+        "relationshipId": relationship_id,
+        "customFieldTypeCode": 2,
+        "relationshipTypeCode": type_code,
+        "sourceObjectType": source_type,
+        "sourceObjectId": source_id,
+        "targetObjectType": target_type,
+        "targetObjectId": target_id,
     }
 
 
@@ -292,7 +329,7 @@ def scope_rec(scope_id, member_ids, name="Private"):
 def _ensure_inherit_settings(rec):
     """Add approved inherit visibility/permissions without overwriting explicit values.
 
-    Applied to notes, relationship-label custom fields, and tree occurrences.
+    Applied to notes, feed-import custom fields, and tree occurrences.
     Type 5 and type 6 owned fields and shared members do not receive these keys.
     """
     if "visibility" not in rec:
@@ -388,7 +425,7 @@ def _member_occ(member_id, tags=None):
 
 
 def _shape_relationship(rel, index):
-    """One directed row. Label is customFields.fieldName for fieldId; targetAnchorId may be JSON null."""
+    """Feed-adapter row. Label is customFields.fieldName for fieldId; targetAnchorId may be JSON null."""
     rec = {
         "relationshipId": rel.get("relationshipId", f"relationship-{index:03d}"),
         "sourceAnchorId": rel["sourceAnchorId"],
@@ -398,13 +435,43 @@ def _shape_relationship(rel, index):
     return rec
 
 
+def _canonical_relationship_policy(rel, key, relationship_id):
+    """Default omitted policies to inherit. Reject any supplied non-inherit value."""
+    if key not in rel:
+        return dict(INHERIT_SETTING)
+    value = rel[key]
+    assert value == INHERIT_SETTING, (
+        f"relationship {relationship_id}: unsupported {key} {value!r}")
+    return dict(INHERIT_SETTING)
+
+
+def _shape_canonical_relationship(rel, index):
+    """Canonical type 1 or type 2 row. Inherit settings are the current synthetic fixture scope."""
+    relationship_id = rel.get("relationshipId", f"relationship-{index:03d}")
+    rec = {
+        "relationshipId": relationship_id,
+        "customFieldTypeCode": rel["customFieldTypeCode"],
+        "relationshipTypeCode": rel["relationshipTypeCode"],
+        "sourceObjectType": rel["sourceObjectType"],
+        "sourceObjectId": rel["sourceObjectId"],
+        "targetObjectType": rel.get("targetObjectType"),
+        "targetObjectId": rel.get("targetObjectId"),
+        "visibility": _canonical_relationship_policy(rel, "visibility", relationship_id),
+        "permissions": _canonical_relationship_policy(rel, "permissions", relationship_id),
+    }
+    extra = [key for key in rel if key not in RELATIONSHIP_KEYS]
+    assert not extra, (
+        f"relationship {rec['relationshipId']}: unexpected properties {extra}")
+    return rec
+
+
 def _shape_custom_field(rec):
     """Normalize field records to the serialized shape.
 
     Type 5 and type 6 owned fields emit OWNED_FIELD_KEYS and no inherit settings.
     Unexpected owned-field properties are rejected before serialization.
-    Relationship-label fields keep identifier-first sorted keys
-    with visibility and permissions last.
+    Feed imports still shape unowned label fields with identifier-first sorted keys
+    and visibility and permissions last.
     """
     payload = dict(rec)
     if "customFieldId" in payload:
@@ -600,7 +667,8 @@ def assemble(spec):
         shaped_fronts.append(shaped)
 
     relationships = [
-        _shape_relationship(rel, i) for i, rel in enumerate(spec.get("relationships", []), 1)
+        _shape_canonical_relationship(rel, i)
+        for i, rel in enumerate(spec.get("relationships", []), 1)
     ]
 
     account_obj = {
@@ -849,10 +917,10 @@ def spec_004():
             system_rec(night, "Night Team", "Root-level System operating in parallel with Day Team.", "#4f8fcf"),
         ],
         "relationships": [
-            {"relationshipId": "relationship-003", "sourceAnchorId": day,
-             "fieldId": "custom-field-sibling", "targetAnchorId": night},
-            {"relationshipId": "relationship-004", "sourceAnchorId": night,
-             "fieldId": "custom-field-sibling", "targetAnchorId": day},
+            other_relationship_rec(
+                "relationship-003", "sibling", "system", day, "system", night),
+            other_relationship_rec(
+                "relationship-004", "sibling", "system", night, "system", day),
         ],
         "members": [
             member_rec("member-001", "A", "she/her", "Synthetic member A in Day Team.", "#69d563"),
@@ -890,7 +958,6 @@ def spec_004():
         ],
         "custom_fields": [
             anchor_field_rec("custom-field-001", "system", day, "System Role", "Day Team", 1),
-            relationship_field_rec("custom-field-sibling", "sibling"),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in Day Team.")],
@@ -920,10 +987,10 @@ def spec_005():
                        "partial overlap, or a loosely connected internal organization.", "#4f8fcf"),
         ],
         "relationships": [
-            {"relationshipId": "relationship-004", "sourceAnchorId": harbor,
-             "fieldId": "custom-field-related", "targetAnchorId": archive},
-            {"relationshipId": "relationship-003", "sourceAnchorId": archive,
-             "fieldId": "custom-field-related", "targetAnchorId": harbor},
+            other_relationship_rec(
+                "relationship-004", "related", "system", harbor, "system", archive),
+            other_relationship_rec(
+                "relationship-003", "related", "system", archive, "system", harbor),
         ],
         "members": [
             member_rec("member-001", "A", "she/her", "Synthetic member A in The Harbor.", "#69d563"),
@@ -961,7 +1028,6 @@ def spec_005():
         "custom_fields": [
             anchor_field_rec("custom-field-001", "system", harbor, "System Role", "Harbor", 1),
             anchor_field_rec("custom-field-002", "system", archive, "Archive Context", "Archive", 1),
-            relationship_field_rec("custom-field-related", "related"),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in The Harbor.")],
@@ -1059,10 +1125,8 @@ def spec_007():
                        "System connected to The Harbor. The exact relationship is still forming.", "#4f8fcf"),
         ],
         "relationships": [
-            {"relationshipId": "relationship-003", "sourceAnchorId": north,
-             "fieldId": "custom-field-evolving", "targetAnchorId": None},
-            {"relationshipId": "relationship-004", "sourceAnchorId": north,
-             "fieldId": "custom-field-unknown", "targetAnchorId": None},
+            myself_relationship_rec("relationship-003", "evolving", "system", north),
+            myself_relationship_rec("relationship-004", "unknown", "system", north),
         ],
         "members": [
             member_rec("member-001", "A", "she/her", "Synthetic member A in The Harbor.", "#69d563"),
@@ -1100,8 +1164,6 @@ def spec_007():
         ],
         "custom_fields": [
             anchor_field_rec("custom-field-001", "system", harbor, "System Role", "Harbor", 1),
-            relationship_field_rec("custom-field-evolving", "evolving"),
-            relationship_field_rec("custom-field-unknown", "unknown"),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in The Harbor.")],
@@ -1110,7 +1172,7 @@ def spec_007():
 
 
 def spec_008():
-    """Archived relationship label does not cascade isArchived/status on Old Map or its records."""
+    """Anchor archived is a type 1 row. Member archival stays on isArchived."""
     current, old = "system-001", "system-002"
     return {
         "filename": "example-008-archived-system.json",
@@ -1136,8 +1198,7 @@ def spec_008():
         # Leftover access-membership input. assemble does not emit memberships.
         "membership_overrides": {old: {"status": "Historical"}},
         "relationships": [
-            {"relationshipId": "relationship-001", "sourceAnchorId": old,
-             "fieldId": "custom-field-archived", "targetAnchorId": None},
+            myself_relationship_rec("relationship-001", "archived", "system", old),
         ],
         "members": [
             member_rec("member-001", "A", "she/her", "Synthetic member A in Current System.", "#69d563"),
@@ -1194,7 +1255,6 @@ def spec_008():
         ],
         "custom_fields": [
             anchor_field_rec("custom-field-001", "system", current, "System Role", "Current", 1),
-            relationship_field_rec("custom-field-archived", "archived"),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in Current System.")],
@@ -1221,12 +1281,12 @@ def spec_009():
             system_rec(c, "C", "Graph node System C.", "#f5a623"),
         ],
         "relationships": [
-            {"relationshipId": "relationship-004", "sourceAnchorId": a,
-             "fieldId": "custom-field-related", "targetAnchorId": b},
-            {"relationshipId": "relationship-005", "sourceAnchorId": b,
-             "fieldId": "custom-field-sibling", "targetAnchorId": c},
-            {"relationshipId": "relationship-006", "sourceAnchorId": c,
-             "fieldId": "custom-field-associated", "targetAnchorId": a},
+            other_relationship_rec(
+                "relationship-004", "related", "system", a, "system", b),
+            other_relationship_rec(
+                "relationship-005", "sibling", "system", b, "system", c),
+            other_relationship_rec(
+                "relationship-006", "associated", "system", c, "system", a),
         ],
         "members": [
             member_rec("member-001", "A1", "she/her", "Synthetic member in System A.", "#69d563"),
@@ -1270,9 +1330,6 @@ def spec_009():
         ],
         "custom_fields": [
             anchor_field_rec("custom-field-001", "system", a, "System Role", "System A", 1),
-            relationship_field_rec("custom-field-related", "related"),
-            relationship_field_rec("custom-field-sibling", "sibling"),
-            relationship_field_rec("custom-field-associated", "associated"),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in System A.")],
@@ -1566,15 +1623,21 @@ def _anchor_names(export, object_type):
 
 
 def _rel_labels(export):
-    """Compare relationships by (source, fieldName, target). Target None is JSON null."""
-    names = {f["fieldId"]: f["fieldName"] for f in _acct(export).get("customFields") or []}
-    return {(r["sourceAnchorId"], names[r["fieldId"]], r["targetAnchorId"])
+    """Compare relationships by (source, relationshipTypeCode, target). Target None is JSON null."""
+    return {(r["sourceObjectId"], r["relationshipTypeCode"], r["targetObjectId"])
             for r in _acct(export).get("relationships") or []}
 
 
-def _owned_field_ids(export):
-    return {f["fieldId"] for f in _acct(export).get("customFields") or []
-            if any(key in f for key in CUSTOM_FIELD_OWNERSHIP_KEYS)}
+def _relationship_endpoint_ids(account):
+    members = {member["memberId"] for member in account["members"]}
+    anchors = {(anchor["objectType"], anchor["anchorId"]) for anchor in account["anchors"]}
+    return members, anchors
+
+
+def _endpoint_exists(members, anchors, object_type, object_id):
+    if object_type == "member":
+        return object_id in members
+    return (object_type, object_id) in anchors
 
 
 def _system_members(export, system_id):
@@ -1621,6 +1684,8 @@ def validate_references(export, name="export"):
 
     Member noteIds and anchor noteIds must name a note in this account.
     The twelve canonical examples do not set anchor noteIds.
+    Feed imports keep sourceAnchorId, fieldId, and targetAnchorId.
+    Canonical rows use object type and id endpoints.
     """
     account = _acct(export)
     member_ids = ids_in(account["members"], "memberId")
@@ -1662,22 +1727,52 @@ def validate_references(export, name="export"):
     seen_rel_ids = []
     for rec in account.get("relationships") or []:
         rid = rec.get("relationshipId")
-        assert rid, f"{name}: relationship missing relationshipId"
+        canonical = "relationshipTypeCode" in rec or "sourceObjectId" in rec
+        if canonical:
+            assert isinstance(rid, str) and rid, (
+                f"{name}: relationship relationshipId must be a non-empty string")
+        else:
+            assert rid, f"{name}: relationship missing relationshipId"
         assert rid not in seen_rel_ids, f"{name}: duplicate relationshipId {rid}"
         seen_rel_ids.append(rid)
         for key in ("relationshipType", "relationshipStatus", "parentAnchorId", "anchorId"):
             assert key not in rec, f"{name}: relationship {rid} still has {key}"
-        source = rec.get("sourceAnchorId")
-        field_id = rec.get("fieldId")
-        assert source, f"{name}: relationship {rid} sourceAnchorId is required"
-        assert field_id, f"{name}: relationship {rid} fieldId is required"
-        assert source in anchor_ids, f"{name}: relationship {rid} source {source} missing"
-        assert field_id in field_ids, f"{name}: relationship {rid} field {field_id} missing"
-        assert "targetAnchorId" in rec, f"{name}: relationship {rid} targetAnchorId is required"
-        target = rec["targetAnchorId"]
-        assert target not in (0, "", "null"), f"{name}: relationship {rid} targetAnchorId must be an id or JSON null"
-        if target is not None:
-            assert target in anchor_ids, f"{name}: relationship {rid} target {target} missing"
+        if not canonical and any(key in rec for key in FEED_RELATIONSHIP_KEYS):
+            source = rec.get("sourceAnchorId")
+            field_id = rec.get("fieldId")
+            assert source, f"{name}: relationship {rid} sourceAnchorId is required"
+            assert field_id, f"{name}: relationship {rid} fieldId is required"
+            assert source in anchor_ids, f"{name}: relationship {rid} source {source} missing"
+            assert field_id in field_ids, f"{name}: relationship {rid} field {field_id} missing"
+            assert "targetAnchorId" in rec, f"{name}: relationship {rid} targetAnchorId is required"
+            target = rec["targetAnchorId"]
+            assert target not in (0, "", "null"), f"{name}: relationship {rid} targetAnchorId must be an id or JSON null"
+            if target is not None:
+                assert target in anchor_ids, f"{name}: relationship {rid} target {target} missing"
+            continue
+        members, anchors = _relationship_endpoint_ids(account)
+        source_type = rec.get("sourceObjectType")
+        source_id = rec.get("sourceObjectId")
+        assert source_type in RELATIONSHIP_ENDPOINT_TYPES, (
+            f"{name}: relationship {rid} sourceObjectType is required")
+        assert isinstance(source_id, str) and source_id, (
+            f"{name}: relationship {rid} sourceObjectId must be a non-empty string")
+        assert _endpoint_exists(members, anchors, source_type, source_id), (
+            f"{name}: relationship {rid} source {source_type} {source_id} missing")
+        assert "targetObjectType" in rec and "targetObjectId" in rec, (
+            f"{name}: relationship {rid} targetObjectType and targetObjectId are required")
+        target_type = rec["targetObjectType"]
+        target_id = rec["targetObjectId"]
+        if target_id is not None:
+            assert isinstance(target_id, str) and target_id, (
+                f"{name}: relationship {rid} targetObjectId must be a non-empty string")
+        assert target_id not in (0, "", "null") and target_type not in (0, "", "null"), (
+            f"{name}: relationship {rid} target must be an endpoint or JSON null")
+        if target_id is not None or target_type is not None:
+            assert target_type in RELATIONSHIP_ENDPOINT_TYPES and target_id, (
+                f"{name}: relationship {rid} target endpoint is incomplete")
+            assert _endpoint_exists(members, anchors, target_type, target_id), (
+                f"{name}: relationship {rid} target {target_type} {target_id} missing")
     for rec in account.get("frontHistory") or []:
         for mid in rec["memberIds"]:
             assert mid in member_ids, f"{name}: frontHistory {rec['frontHistoryId']} member {mid}"
@@ -1743,7 +1838,7 @@ def validate_topology(export, name="export"):
             ("system-001", "sibling", "system-002"),
             ("system-002", "sibling", "system-001"),
         }
-        assert len({r["fieldId"] for r in relationships}) == 1
+        assert {r["relationshipTypeCode"] for r in relationships} == {"sibling"}
         assert _child_ids(tree["system-001"]) == ["group-001"]
         assert {m["displayName"] for m in account["members"] if m["fronting"]} == {"C", "D"}
     elif example_id == "example-005":
@@ -1751,7 +1846,7 @@ def validate_topology(export, name="export"):
             ("system-001", "related", "system-002"),
             ("system-002", "related", "system-001"),
         }
-        assert len({r["fieldId"] for r in relationships}) == 1
+        assert {r["relationshipTypeCode"] for r in relationships} == {"related"}
         assert _child_ids(tree["system-001"]) == ["group-001"]
         assert {m["displayName"] for m in account["members"] if m["fronting"]} == {"C"}
     elif example_id == "example-006":
@@ -1766,38 +1861,46 @@ def validate_topology(export, name="export"):
         assert len(_anchors_of_type(export, "system")) == 1
         assert not any(m["fronting"] for m in account["members"])
     elif example_id == "example-007":
-        # evolving and unknown are separate rows; neither label field has an owner.
+        # evolving and unknown are separate Myself rows on the same source.
         assert len(relationships) == 2
         evolving = relationships[0]
         unknown = relationships[1]
         assert evolving["relationshipId"] == "relationship-003"
-        assert evolving["sourceAnchorId"] == "system-002"
-        assert evolving["fieldId"] == "custom-field-evolving"
-        assert evolving["targetAnchorId"] is None
+        assert evolving["customFieldTypeCode"] == 1
+        assert evolving["relationshipTypeCode"] == "evolving"
+        assert evolving["sourceObjectType"] == "system"
+        assert evolving["sourceObjectId"] == "system-002"
+        assert evolving["targetObjectType"] is None
+        assert evolving["targetObjectId"] is None
         assert unknown["relationshipId"] == "relationship-004"
-        assert unknown["sourceAnchorId"] == "system-002"
-        assert unknown["fieldId"] == "custom-field-unknown"
-        assert unknown["targetAnchorId"] is None
+        assert unknown["customFieldTypeCode"] == 1
+        assert unknown["relationshipTypeCode"] == "unknown"
+        assert unknown["sourceObjectType"] == "system"
+        assert unknown["sourceObjectId"] == "system-002"
+        assert unknown["targetObjectType"] is None
+        assert unknown["targetObjectId"] is None
         assert _rel_labels(export) == {
             ("system-002", "evolving", None),
             ("system-002", "unknown", None),
         }
-        owned = _owned_field_ids(export)
-        assert "custom-field-evolving" not in owned
-        assert "custom-field-unknown" not in owned
         assert _child_ids(tree["system-001"]) == ["group-001"]
         assert {m["displayName"] for m in account["members"] if m["fronting"]} == {"C"}
     elif example_id == "example-008":
-        # Archive flags on systems, members, groups, notes, and fronts are independent of the label.
+        # Anchor archival is a type 1 row. Member archival stays on isArchived.
         assert len(relationships) == 1
         archived = relationships[0]
         assert archived["relationshipId"] == "relationship-001"
-        assert archived["sourceAnchorId"] == "system-002"
-        assert archived["fieldId"] == "custom-field-archived"
-        assert archived["targetAnchorId"] is None
+        assert archived["customFieldTypeCode"] == 1
+        assert archived["relationshipTypeCode"] == "archived"
+        assert archived["sourceObjectType"] == "system"
+        assert archived["sourceObjectId"] == "system-002"
+        assert archived["targetObjectType"] is None
+        assert archived["targetObjectId"] is None
         assert _rel_labels(export) == {("system-002", "archived", None)}
         old = next(a for a in account["anchors"] if a["anchorId"] == "system-002")
-        assert "custom-field-archived" not in _owned_field_ids(export)
+        assert not any(
+            r["sourceObjectType"] == "member" and r["relationshipTypeCode"] == "archived"
+            for r in relationships)
         current = next(a for a in account["anchors"] if a["anchorId"] == "system-001")
         assert old["isArchived"] is True and old["status"] == "archived"
         assert current["isArchived"] is False and current["status"] == "active"
@@ -1883,7 +1986,7 @@ def validate_custom_field_ownership(export, name="export"):
     """Each ordinary field names one existing owner through objectType and objectId.
 
     Owners resolve against shared members and anchors only. Placement in the tree
-    is not consulted. Relationship-label fields are the only fields without an owner.
+    is not consulted. Every canonical custom field names an owner.
     Feed imports do not call this and keep fieldIds.
     """
     account = _acct(export)
@@ -1901,13 +2004,9 @@ def validate_custom_field_ownership(export, name="export"):
     fields = account.get("customFields") or []
     field_ids = ids_in(fields, "fieldId")
     assert len(field_ids) == len(fields), f"{name}: duplicate fieldId"
-    relationship_fields = {rel.get("fieldId") for rel in account.get("relationships") or []}
     for rec in fields:
         fid = rec["fieldId"]
         present = [key for key in CUSTOM_FIELD_OWNERSHIP_KEYS if key in rec]
-        if fid in relationship_fields:
-            assert not present, f"{name}: relationship field {fid} must not have an owner"
-            continue
         assert len(present) == len(CUSTOM_FIELD_OWNERSHIP_KEYS), (
             f"{name}: custom field {fid} requires customFieldTypeCode, objectId, and objectType")
         code, object_id, object_type = (rec[key] for key in CUSTOM_FIELD_OWNERSHIP_KEYS)
@@ -1945,6 +2044,78 @@ def validate_owned_field_records(export, name="export"):
         assert rank_error is None, f"{name}: custom field {fid} {rank_error}"
 
 
+def validate_canonical_relationships(export, name="export"):
+    """Canonical type 1 and type 2 rows. Feed imports do not call this.
+
+    Key order is not checked here. Generation and regression tests enforce the
+    serialized order. Inherit-only policies are the current synthetic fixture scope.
+    """
+    account = _acct(export)
+    members, anchors = _relationship_endpoint_ids(account)
+    seen_ids = []
+    myself_flags = set()
+    directed_pairs = set()
+    for rec in account.get("relationships") or []:
+        rid = rec.get("relationshipId")
+        assert isinstance(rid, str) and rid, (
+            f"{name}: relationship relationshipId must be a non-empty string")
+        assert rid not in seen_ids, f"{name}: duplicate relationshipId {rid}"
+        seen_ids.append(rid)
+        for key in FEED_RELATIONSHIP_KEYS:
+            assert key not in rec, f"{name}: relationship {rid} must not carry {key}"
+        missing = [key for key in RELATIONSHIP_KEYS if key not in rec]
+        assert not missing, f"{name}: relationship {rid} missing {', '.join(missing)}"
+        extra = [key for key in rec if key not in RELATIONSHIP_KEYS]
+        assert not extra, f"{name}: relationship {rid} has unexpected keys {extra}"
+        code = rec["customFieldTypeCode"]
+        type_code = rec["relationshipTypeCode"]
+        assert type(code) is int and code in RELATIONSHIP_TYPE_CODES, (
+            f"{name}: relationship {rid} has unsupported customFieldTypeCode {code!r}")
+        assert isinstance(type_code, str) and type_code == type_code.strip().lower(), (
+            f"{name}: relationship {rid} relationshipTypeCode must be lowercase and trimmed")
+        assert type_code in RELATIONSHIP_DEFINITIONS[code], (
+            f"{name}: relationship {rid} has unsupported relationshipTypeCode {type_code!r}")
+        source_type = rec["sourceObjectType"]
+        source_id = rec["sourceObjectId"]
+        assert source_type in RELATIONSHIP_ENDPOINT_TYPES, (
+            f"{name}: relationship {rid} sourceObjectType {source_type!r} is invalid")
+        assert isinstance(source_id, str) and source_id, (
+            f"{name}: relationship {rid} sourceObjectId must be an id")
+        assert _endpoint_exists(members, anchors, source_type, source_id), (
+            f"{name}: relationship {rid} source {source_type} {source_id} missing")
+        _assert_inherit_settings(rec, name, f"relationship {rid}")
+        assert rec["visibility"] == INHERIT_SETTING and rec["permissions"] == INHERIT_SETTING, (
+            f"{name}: relationship {rid} synthetic fixture policies must be inherit")
+        if code == 1:
+            assert rec["targetObjectType"] is None and rec["targetObjectId"] is None, (
+                f"{name}: relationship {rid} Type 1 requires a null target")
+            if type_code == "archived":
+                assert source_type in RELATIONSHIP_ANCHOR_TYPES, (
+                    f"{name}: relationship {rid} Member archival uses isArchived")
+            flag = (source_type, source_id, type_code)
+            assert flag not in myself_flags, (
+                f"{name}: relationship {rid} duplicate Myself flag {type_code} on {source_type} {source_id}")
+            myself_flags.add(flag)
+            continue
+        target_type = rec["targetObjectType"]
+        target_id = rec["targetObjectId"]
+        assert target_type in RELATIONSHIP_ENDPOINT_TYPES and isinstance(target_id, str) and target_id, (
+            f"{name}: relationship {rid} Type 2 requires a target")
+        assert _endpoint_exists(members, anchors, target_type, target_id), (
+            f"{name}: relationship {rid} target {target_type} {target_id} missing")
+        assert (source_type == "member") == (target_type == "member"), (
+            f"{name}: relationship {rid} Anchors relate to anchors; Members relate to Members")
+        assert (source_type, source_id) != (target_type, target_id), (
+            f"{name}: relationship {rid} Other requires two different objects")
+        if type_code == "friend":
+            assert source_type == "member" and target_type == "member", (
+                f"{name}: relationship {rid} Friend is available only between Members")
+        pair = (source_type, source_id, target_type, target_id)
+        assert pair not in directed_pairs, (
+            f"{name}: relationship {rid} duplicate directed pair")
+        directed_pairs.add(pair)
+
+
 def validate_member_note_ownership(export, name="export"):
     """Each account note is listed on exactly one member. Anchors do not own notes."""
     account = _acct(export)
@@ -1973,6 +2144,7 @@ def validate_export(export, name="export"):
     validate_references(export, name)
     validate_custom_field_ownership(export, name)
     validate_owned_field_records(export, name)
+    validate_canonical_relationships(export, name)
     validate_member_note_ownership(export, name)
     validate_topology(export, name)
 
@@ -1990,7 +2162,8 @@ def structural_facts(export):
         "anchor_names": sorted((a["anchorId"], a["objectType"], a["name"]) for a in account["anchors"]),
         "member_names": sorted((m["memberId"], m["displayName"], m["fronting"]) for m in account["members"]),
         "relationships": sorted(
-            (r["sourceAnchorId"], r["fieldId"], r.get("targetAnchorId"))
+            (r["sourceObjectType"], r["sourceObjectId"], r["relationshipTypeCode"],
+             r.get("targetObjectType"), r.get("targetObjectId"))
             for r in account.get("relationships") or []),
         "tree": tree,
     }

@@ -105,36 +105,6 @@
         "objectId": "system-001",
         "objectType": "system",
         "rank": 1
-      },
-      {
-        "fieldId": "custom-field-related",
-        "fieldName": "related",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
-      },
-      {
-        "fieldId": "custom-field-sibling",
-        "fieldName": "sibling",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
-      },
-      {
-        "fieldId": "custom-field-associated",
-        "fieldName": "associated",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
       }
     ],
     "anchors": [
@@ -251,21 +221,48 @@
     "relationships": [
       {
         "relationshipId": "relationship-004",
-        "sourceAnchorId": "system-001",
-        "fieldId": "custom-field-related",
-        "targetAnchorId": "system-002"
+        "customFieldTypeCode": 2,
+        "relationshipTypeCode": "related",
+        "sourceObjectType": "system",
+        "sourceObjectId": "system-001",
+        "targetObjectType": "system",
+        "targetObjectId": "system-002",
+        "visibility": {
+          "mode": "inherit"
+        },
+        "permissions": {
+          "mode": "inherit"
+        }
       },
       {
         "relationshipId": "relationship-005",
-        "sourceAnchorId": "system-002",
-        "fieldId": "custom-field-sibling",
-        "targetAnchorId": "system-003"
+        "customFieldTypeCode": 2,
+        "relationshipTypeCode": "sibling",
+        "sourceObjectType": "system",
+        "sourceObjectId": "system-002",
+        "targetObjectType": "system",
+        "targetObjectId": "system-003",
+        "visibility": {
+          "mode": "inherit"
+        },
+        "permissions": {
+          "mode": "inherit"
+        }
       },
       {
         "relationshipId": "relationship-006",
-        "sourceAnchorId": "system-003",
-        "fieldId": "custom-field-associated",
-        "targetAnchorId": "system-001"
+        "customFieldTypeCode": 2,
+        "relationshipTypeCode": "associated",
+        "sourceObjectType": "system",
+        "sourceObjectId": "system-003",
+        "targetObjectType": "system",
+        "targetObjectId": "system-001",
+        "visibility": {
+          "mode": "inherit"
+        },
+        "permissions": {
+          "mode": "inherit"
+        }
       }
     ],
     "frontHistory": [

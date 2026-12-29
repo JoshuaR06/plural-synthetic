@@ -91,26 +91,6 @@
         "objectId": "system-001",
         "objectType": "system",
         "rank": 1
-      },
-      {
-        "fieldId": "custom-field-evolving",
-        "fieldName": "evolving",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
-      },
-      {
-        "fieldId": "custom-field-unknown",
-        "fieldName": "unknown",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
       }
     ],
     "anchors": [
@@ -214,15 +194,33 @@
     "relationships": [
       {
         "relationshipId": "relationship-003",
-        "sourceAnchorId": "system-002",
-        "fieldId": "custom-field-evolving",
-        "targetAnchorId": null
+        "customFieldTypeCode": 1,
+        "relationshipTypeCode": "evolving",
+        "sourceObjectType": "system",
+        "sourceObjectId": "system-002",
+        "targetObjectType": null,
+        "targetObjectId": null,
+        "visibility": {
+          "mode": "inherit"
+        },
+        "permissions": {
+          "mode": "inherit"
+        }
       },
       {
         "relationshipId": "relationship-004",
-        "sourceAnchorId": "system-002",
-        "fieldId": "custom-field-unknown",
-        "targetAnchorId": null
+        "customFieldTypeCode": 1,
+        "relationshipTypeCode": "unknown",
+        "sourceObjectType": "system",
+        "sourceObjectId": "system-002",
+        "targetObjectType": null,
+        "targetObjectId": null,
+        "visibility": {
+          "mode": "inherit"
+        },
+        "permissions": {
+          "mode": "inherit"
+        }
       }
     ],
     "frontHistory": [

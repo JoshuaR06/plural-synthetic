@@ -19,14 +19,16 @@ These files are produced by `generate.py` from Python topologies. Each file is
 one account with shared peer collections (members, notes, custom fields, anchors)
 and a hierarchical `tree`. Tree nodes reference anchors; member occurrences
 reference shared members. Nesting is containment; array order is display order.
-Directed graph records stay in `relationships` (`sourceAnchorId`, `fieldId`,
-`targetAnchorId`); the label comes from the referenced custom field. The
-relationship JSON format, worked examples, and per-example results are in
+Directed graph records stay in `relationships`. Each canonical row references a
+global type 1 or type 2 definition and names its endpoints with object type and
+id. The relationship JSON format, worked examples, and per-example results are in
 [`fixtures/pluralbridge-system-models/README.md`](../../fixtures/pluralbridge-system-models/README.md#field-level-relationship-encoding).
 Empty relationship collections are omitted. `privacyBuckets`, `visibilityScopes`, and
-access memberships are omitted. Notes, custom fields, and tree member occurrences
-carry visibility and permissions. Current fronting is a Boolean on the shared
-member and applies across every occurrence, independently of focused anchor.
+access memberships are omitted. Notes, relationship rows, and tree member
+occurrences carry visibility and permissions. Type 5 and type 6 custom fields omit
+those settings. Inherit-only relationship policies are the current synthetic
+fixture scope. Current fronting is a Boolean on the shared member and applies
+across every occurrence, independently of focused anchor.
 
 `example-shape.json` is an illustrative reference for that shape. It is not a
 thirteenth canonical model and is not generated or overwritten.

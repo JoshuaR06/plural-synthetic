@@ -98,16 +98,6 @@
         "objectId": "system-001",
         "objectType": "system",
         "rank": 1
-      },
-      {
-        "fieldId": "custom-field-archived",
-        "fieldName": "archived",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
       }
     ],
     "anchors": [
@@ -260,9 +250,18 @@
     "relationships": [
       {
         "relationshipId": "relationship-001",
-        "sourceAnchorId": "system-002",
-        "fieldId": "custom-field-archived",
-        "targetAnchorId": null
+        "customFieldTypeCode": 1,
+        "relationshipTypeCode": "archived",
+        "sourceObjectType": "system",
+        "sourceObjectId": "system-002",
+        "targetObjectType": null,
+        "targetObjectId": null,
+        "visibility": {
+          "mode": "inherit"
+        },
+        "permissions": {
+          "mode": "inherit"
+        }
       }
     ],
     "frontHistory": [

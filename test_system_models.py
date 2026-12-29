@@ -192,14 +192,14 @@ class SystemModelGenerationTests(unittest.TestCase):
                     self.assertEqual(rec["permissions"], inherit)
                     self.assertNotIn("fronting", rec)
                 for rec in account.get("customFields") or []:
-                    if rec.get("customFieldTypeCode") in (5, 6):
-                        self.assertNotIn("visibility", rec)
-                        self.assertNotIn("permissions", rec)
-                        self.assertNotIn("fieldType", rec)
-                        self.assertNotIn("supportsMarkdown", rec)
-                    else:
-                        self.assertEqual(rec["visibility"], inherit)
-                        self.assertEqual(rec["permissions"], inherit)
+                    self.assertIn(rec.get("customFieldTypeCode"), (5, 6))
+                    self.assertNotIn("visibility", rec)
+                    self.assertNotIn("permissions", rec)
+                    self.assertNotIn("fieldType", rec)
+                    self.assertNotIn("supportsMarkdown", rec)
+                for rec in account.get("relationships") or []:
+                    self.assertEqual(rec["visibility"], inherit)
+                    self.assertEqual(rec["permissions"], inherit)
                 for node in system_models.walk_tree(account["tree"]):
                     for occ in node.get("members") or []:
                         self.assertEqual(occ["visibility"], inherit)
@@ -255,7 +255,7 @@ class SystemModelGenerationTests(unittest.TestCase):
                     system_models.validate_export(obj)
 
         ex7 = copy.deepcopy(self.exports["example-007-evolving-uncertain-relationship.json"])
-        ex7["account"]["relationships"][0]["sourceAnchorId"] = "missing-anchor"
+        ex7["account"]["relationships"][0]["sourceObjectId"] = "missing-anchor"
         with self.assertRaises(AssertionError):
             system_models.validate_export(ex7, "missing-relationship-source")
 
@@ -309,46 +309,57 @@ class SystemModelGenerationTests(unittest.TestCase):
 
     def test_approved_relationship_rows(self):
         """Independent checks for the approved relationship shape across the 12 examples."""
+        inherit = {"mode": "inherit"}
         ex7 = self.exports["example-007-evolving-uncertain-relationship.json"]
         labels7 = system_models._rel_labels(ex7)
         self.assertEqual(labels7, {("system-002", "evolving", None), ("system-002", "unknown", None)})
         self.assertEqual(len(ex7["account"]["relationships"]), 2)
         for rec in ex7["account"]["relationships"]:
-            self.assertEqual(rec["sourceAnchorId"], "system-002")
-            self.assertIsNone(rec["targetAnchorId"])
-            self.assertEqual(
-                list(rec),
-                ["relationshipId", "sourceAnchorId", "fieldId", "targetAnchorId"],
-            )
+            self.assertEqual(rec["customFieldTypeCode"], 1)
+            self.assertEqual(rec["sourceObjectType"], "system")
+            self.assertEqual(rec["sourceObjectId"], "system-002")
+            self.assertIsNone(rec["targetObjectType"])
+            self.assertIsNone(rec["targetObjectId"])
+            self.assertEqual(list(rec), RELATIONSHIP_KEY_ORDER)
+            self.assertEqual(rec["visibility"], inherit)
+            self.assertEqual(rec["permissions"], inherit)
 
         ex8 = self.exports["example-008-archived-system.json"]
         labels8 = system_models._rel_labels(ex8)
         self.assertEqual(labels8, {("system-002", "archived", None)})
         self.assertEqual(len(ex8["account"]["relationships"]), 1)
         archived = ex8["account"]["relationships"][0]
-        self.assertEqual(archived["sourceAnchorId"], "system-002")
-        self.assertIsNone(archived["targetAnchorId"])
-        self.assertEqual(
-            list(archived),
-            ["relationshipId", "sourceAnchorId", "fieldId", "targetAnchorId"],
-        )
+        self.assertEqual(archived["customFieldTypeCode"], 1)
+        self.assertEqual(archived["relationshipTypeCode"], "archived")
+        self.assertEqual(archived["sourceObjectType"], "system")
+        self.assertEqual(archived["sourceObjectId"], "system-002")
+        self.assertIsNone(archived["targetObjectType"])
+        self.assertIsNone(archived["targetObjectId"])
+        self.assertEqual(list(archived), RELATIONSHIP_KEY_ORDER)
+        archived_members = [
+            m["memberId"] for m in ex8["account"]["members"] if m["isArchived"]
+        ]
+        self.assertEqual(archived_members, ["member-003", "member-004"])
+        self.assertFalse(any(
+            rec["sourceObjectType"] == "member" for rec in ex8["account"]["relationships"]))
 
         total = 0
         for name, obj in self.exports.items():
             with self.subTest(name=name):
                 system_models.validate_references(obj, name)
+                system_models.validate_canonical_relationships(obj, name)
                 rows = obj["account"].get("relationships") or []
                 total += len(rows)
-                rel_fields = {r["fieldId"] for r in rows}
                 for rec in rows:
-                    self.assertEqual(
-                        list(rec),
-                        ["relationshipId", "sourceAnchorId", "fieldId", "targetAnchorId"],
-                    )
-                fields = {f["fieldId"]: f for f in obj["account"].get("customFields") or []}
-                for field_id in rel_fields:
-                    for key in ("customFieldTypeCode", "objectId", "objectType"):
-                        self.assertNotIn(key, fields[field_id], f"{name}: relationship field {field_id}")
+                    self.assertEqual(list(rec), RELATIONSHIP_KEY_ORDER)
+                    self.assertNotIn("fieldId", rec)
+                    self.assertNotIn("sourceAnchorId", rec)
+                    self.assertNotIn("targetAnchorId", rec)
+                labels = [
+                    f for f in obj["account"].get("customFields") or []
+                    if "customFieldTypeCode" not in f
+                ]
+                self.assertEqual(labels, [])
         self.assertEqual(total, 10)
 
         for name, generated in self.exports.items():
@@ -417,7 +428,8 @@ class SystemModelGenerationTests(unittest.TestCase):
 
 
 # SHA-256 digests recorded from the fixtures at commit 818c75e, before custom-field ownership changed.
-# First: the whole export without account.customFields and without fieldIds on members and anchors.
+# First: the whole export without account.customFields, account.relationships, and without fieldIds
+# on members and anchors. Relationship rows are compared separately against BASELINE_RELATIONSHIP_ROWS.
 # Second: the custom-field records that existed then, without ownership properties.
 BASELINE_DIGESTS = {
     "example-001-simple-single-system.json": (
@@ -433,11 +445,11 @@ BASELINE_DIGESTS = {
         "df0a8c74277e19c986a444c2041b955b2b7d4eff84dcbe3a20b51544ff84b6f0",
     ),
     "example-004-sibling-systems.json": (
-        "ef290465547d850c8ffc238c6f995a37985e6a0443844dfc162c1e9ac596b7f8",
+        "93995e381a6fcf546f30fbb1a328ad7a239a7938fb1b4d09cd24d4d7965c40cb",
         "7f0e42f62ae55f1ef5d9f29709e045070f0552e3a85bce0ba094475471defd97",
     ),
     "example-005-related-systems.json": (
-        "c9bd3cff3ef480284f268ebedf6e7953b78809485f07240114e123988930923f",
+        "63d56d1a24924dcb5eb096727182dc39329175f1a94f71236a77ff1e0b0846fb",
         "a276847fe75d460d509496f91d9597fef261ddbe135ee21b7413d526f769278f",
     ),
     "example-006-subsystem.json": (
@@ -445,15 +457,15 @@ BASELINE_DIGESTS = {
         "d4a5c50f90dc252910219e0ea266c4d554b5ea0ee0310ef1c1721e37e3013e7c",
     ),
     "example-007-evolving-uncertain-relationship.json": (
-        "b685de3da6444a8550b2432ace04d26ebd66d748e9310500dce112ab32a75263",
+        "fbdba22bfb7ff80e78c3895ed6f9719c52d76538a487132124a122dd9e1f9d5e",
         "55fff691f9b618ff4341573ba547043063e31f20d08a03826842c9d148b3829d",
     ),
     "example-008-archived-system.json": (
-        "02f3f4e9f6d2cd38e192035836db8525f079044a7cf6e5af753061f9b94831fb",
+        "b7795d613f2b0d57d9001b048e14e7d9f91f624c207d784722253fd0dbb0f74b",
         "3b0509899d0880ef60fcbdfa81d446c423e435de1e45008b4f2ba3430adf8c49",
     ),
     "example-009-non-tree-graph.json": (
-        "1ebe2a34d02e1459d4d24c91786efa923d8132abcd2b5958d0c5c4f7e06f3768",
+        "15f4c486be8594d249168e3116f1a7ca0da3ccf84a59e63ca29e3ddf4c534326",
         "95d6294312ed3ae9e04e90e186e91dbed1ac7897666a2978386c7ec74582d1e5",
     ),
     "example-010-top-level-group-containing-systems.json": (
@@ -472,7 +484,7 @@ BASELINE_DIGESTS = {
 
 OWNERSHIP_KEYS = ("customFieldTypeCode", "objectType", "objectId")
 OWNED_FIELD_KEY_ORDER = list(system_models.OWNED_FIELD_KEYS)
-RELATIONSHIP_LABEL_KEY_ORDER = ["fieldId", "fieldName", "visibility", "permissions"]
+RELATIONSHIP_KEY_ORDER = list(system_models.RELATIONSHIP_KEYS)
 EXAMPLE_001 = "example-001-simple-single-system.json"
 EXAMPLE_004 = "example-004-sibling-systems.json"
 EXAMPLE_012 = "example-012-non-system-anchors.json"
@@ -529,32 +541,28 @@ BASELINE_TYPE5_RECORDS = {
          "fieldName": "Member Role", "objectId": "member-001", "objectType": "member", "rank": 1},
     ],
 }
-BASELINE_RELATIONSHIP_LABELS = {
+# Captured from the Stage 3 fixtures before the Stage 4 relationship rewrite.
+# Each row is (relationshipId, meaning, sourceObjectId, targetObjectId, direction).
+BASELINE_RELATIONSHIP_ROWS = {
     "example-004-sibling-systems.json": [
-        {"fieldId": "custom-field-sibling", "fieldName": "sibling",
-         "visibility": {"mode": "inherit"}, "permissions": {"mode": "inherit"}},
+        ("relationship-003", "sibling", "system-001", "system-002", "directed"),
+        ("relationship-004", "sibling", "system-002", "system-001", "directed"),
     ],
     "example-005-related-systems.json": [
-        {"fieldId": "custom-field-related", "fieldName": "related",
-         "visibility": {"mode": "inherit"}, "permissions": {"mode": "inherit"}},
+        ("relationship-004", "related", "system-001", "system-002", "directed"),
+        ("relationship-003", "related", "system-002", "system-001", "directed"),
     ],
     "example-007-evolving-uncertain-relationship.json": [
-        {"fieldId": "custom-field-evolving", "fieldName": "evolving",
-         "visibility": {"mode": "inherit"}, "permissions": {"mode": "inherit"}},
-        {"fieldId": "custom-field-unknown", "fieldName": "unknown",
-         "visibility": {"mode": "inherit"}, "permissions": {"mode": "inherit"}},
+        ("relationship-003", "evolving", "system-002", None, "Myself"),
+        ("relationship-004", "unknown", "system-002", None, "Myself"),
     ],
     "example-008-archived-system.json": [
-        {"fieldId": "custom-field-archived", "fieldName": "archived",
-         "visibility": {"mode": "inherit"}, "permissions": {"mode": "inherit"}},
+        ("relationship-001", "archived", "system-002", None, "Myself"),
     ],
     "example-009-non-tree-graph.json": [
-        {"fieldId": "custom-field-related", "fieldName": "related",
-         "visibility": {"mode": "inherit"}, "permissions": {"mode": "inherit"}},
-        {"fieldId": "custom-field-sibling", "fieldName": "sibling",
-         "visibility": {"mode": "inherit"}, "permissions": {"mode": "inherit"}},
-        {"fieldId": "custom-field-associated", "fieldName": "associated",
-         "visibility": {"mode": "inherit"}, "permissions": {"mode": "inherit"}},
+        ("relationship-004", "related", "system-001", "system-002", "directed"),
+        ("relationship-005", "sibling", "system-002", "system-003", "directed"),
+        ("relationship-006", "associated", "system-003", "system-001", "directed"),
     ],
 }
 # Type 6 records after Stage 3. Identifiers, names, and owners are unchanged.
@@ -590,6 +598,17 @@ def _digest(obj):
 
 def _owned_fields(export):
     return [f for f in export["account"].get("customFields") or [] if "customFieldTypeCode" in f]
+
+
+def _relationship_baseline(rows):
+    captured = []
+    for rec in rows:
+        target = rec.get("targetObjectId", rec.get("targetAnchorId"))
+        source = rec.get("sourceObjectId", rec.get("sourceAnchorId"))
+        meaning = rec.get("relationshipTypeCode")
+        direction = "Myself" if target is None else "directed"
+        captured.append((rec["relationshipId"], meaning, source, target, direction))
+    return captured
 
 
 def _owner_rows(export):
@@ -629,6 +648,7 @@ class CustomFieldOwnershipTests(unittest.TestCase):
                 with self.subTest(name=name, source=source):
                     obj = copy.deepcopy(exports[name])
                     obj["account"].pop("customFields", None)
+                    obj["account"].pop("relationships", None)
                     self.assertEqual(_digest(obj), expected)
 
     def test_baseline_field_content_unchanged(self):
@@ -639,9 +659,7 @@ class CustomFieldOwnershipTests(unittest.TestCase):
                     type5 = [f for f in fields if f.get("customFieldTypeCode") == 5]
                     labels = [f for f in fields if "customFieldTypeCode" not in f]
                     self.assertEqual(type5, BASELINE_TYPE5_RECORDS.get(name, []))
-                    self.assertEqual(labels, BASELINE_RELATIONSHIP_LABELS.get(name, []))
-                    for rec in labels:
-                        self.assertEqual(list(rec), RELATIONSHIP_LABEL_KEY_ORDER)
+                    self.assertEqual(labels, [])
 
     def test_example_012_has_zero_systems(self):
         obj = self.exports[EXAMPLE_012]
@@ -732,8 +750,11 @@ class CustomFieldOwnershipTests(unittest.TestCase):
                 self._assert_rejected(obj, "fieldIds is not allowed")
 
         obj = self._copy(EXAMPLE_004)
-        obj["account"]["relationships"][0]["fieldId"] = "custom-field-001"
-        self._assert_rejected(obj, "relationship field custom-field-001 must not have an owner")
+        obj["account"]["customFields"].append({
+            "fieldId": "custom-field-unowned",
+            "fieldName": "unowned",
+        })
+        self._assert_rejected(obj, "requires customFieldTypeCode, objectId, and objectType")
         with self.assertRaises(AssertionError):
             system_models.validate_export(obj)
 
@@ -1119,15 +1140,18 @@ class AnchorCustomFieldRecordTests(unittest.TestCase):
                     BASELINE_TYPE5_RECORDS.get(name, []),
                 )
 
-    def test_relationship_labels_and_rows_unchanged(self):
+    def test_relationship_rows_match_stage3_baseline(self):
         total = 0
         for name, obj in self.exports.items():
             labels = [f for f in obj["account"].get("customFields") or [] if "customFieldTypeCode" not in f]
             rows = obj["account"].get("relationships") or []
+            fixture_rows = self.fixtures[name]["account"].get("relationships") or []
+            expected = BASELINE_RELATIONSHIP_ROWS.get(name, [])
             total += len(rows)
             with self.subTest(name=name):
-                self.assertEqual(labels, BASELINE_RELATIONSHIP_LABELS.get(name, []))
-                self.assertEqual(rows, self.fixtures[name]["account"].get("relationships") or [])
+                self.assertEqual(labels, [])
+                self.assertEqual(_relationship_baseline(rows), expected)
+                self.assertEqual(_relationship_baseline(fixture_rows), expected)
         self.assertEqual(total, 10)
 
     def test_one_anchor_can_own_multiple_fields(self):
@@ -1270,6 +1294,391 @@ class AnchorCustomFieldRecordTests(unittest.TestCase):
                 self.assertEqual(dump_system_model(obj), dump_system_model(again[name]))
                 for rec in self._anchor_fields(obj):
                     self.assertEqual(list(rec), OWNED_FIELD_KEY_ORDER)
+
+
+def _inherit_relationship(**fields):
+    rec = {
+        "visibility": {"mode": "inherit"},
+        "permissions": {"mode": "inherit"},
+    }
+    rec.update(fields)
+    return rec
+
+
+class RelationshipRecordTests(unittest.TestCase):
+    """Canonical type 1 and type 2 rows follow the global definition catalog."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.exports = generate_system_models()
+
+    def _copy(self, name=EXAMPLE_001):
+        return copy.deepcopy(self.exports[name])
+
+    def _probe(self, export, name="probe"):
+        system_models.validate_references(export, name)
+        system_models.validate_custom_field_ownership(export, name)
+        system_models.validate_owned_field_records(export, name)
+        system_models.validate_canonical_relationships(export, name)
+
+    def _assert_rejected(self, export, needle):
+        with self.assertRaises(AssertionError) as caught:
+            self._probe(export)
+        self.assertIn(needle, str(caught.exception))
+
+    def test_definition_catalog_matches_global_types(self):
+        self.assertEqual(
+            system_models.RELATIONSHIP_DEFINITIONS,
+            {
+                1: {"evolving": "Evolving", "unknown": "Unknown", "archived": "Archived"},
+                2: {
+                    "friend": "Friend",
+                    "sibling": "Sibling",
+                    "associated": "Associated",
+                    "related": "Related",
+                },
+            },
+        )
+
+    def test_migrated_rows_preserve_identity_meaning_endpoints_and_direction(self):
+        total = 0
+        for name, expected in BASELINE_RELATIONSHIP_ROWS.items():
+            rows = self.exports[name]["account"]["relationships"]
+            total += len(rows)
+            with self.subTest(name=name):
+                self.assertEqual(_relationship_baseline(rows), expected)
+                for rec, baseline in zip(rows, expected):
+                    relationship_id, meaning, source, target, direction = baseline
+                    self.assertEqual(rec["relationshipId"], relationship_id)
+                    self.assertEqual(rec["relationshipTypeCode"], meaning)
+                    self.assertEqual(rec["sourceObjectType"], "system")
+                    self.assertEqual(rec["sourceObjectId"], source)
+                    if direction == "Myself":
+                        self.assertEqual(rec["customFieldTypeCode"], 1)
+                        self.assertIsNone(rec["targetObjectType"])
+                        self.assertIsNone(rec["targetObjectId"])
+                    else:
+                        self.assertEqual(rec["customFieldTypeCode"], 2)
+                        self.assertEqual(rec["targetObjectType"], "system")
+                        self.assertEqual(rec["targetObjectId"], target)
+        self.assertEqual(total, 10)
+
+    def test_myself_flags_may_coexist_on_one_anchor(self):
+        obj = self._copy("example-007-evolving-uncertain-relationship.json")
+        obj["account"]["relationships"].append(_inherit_relationship(
+            relationshipId="relationship-005",
+            customFieldTypeCode=1,
+            relationshipTypeCode="archived",
+            sourceObjectType="system",
+            sourceObjectId="system-002",
+            targetObjectType=None,
+            targetObjectId=None,
+        ))
+        self._probe(obj, "coexisting-myself-flags")
+
+    def test_duplicate_myself_flag_is_rejected(self):
+        obj = self._copy("example-007-evolving-uncertain-relationship.json")
+        obj["account"]["relationships"].append(_inherit_relationship(
+            relationshipId="relationship-005",
+            customFieldTypeCode=1,
+            relationshipTypeCode="evolving",
+            sourceObjectType="system",
+            sourceObjectId="system-002",
+            targetObjectType=None,
+            targetObjectId=None,
+        ))
+        self._assert_rejected(obj, "duplicate Myself flag")
+
+    def test_member_archival_uses_is_archived(self):
+        obj = self._copy("example-008-archived-system.json")
+        archived = [m for m in obj["account"]["members"] if m["isArchived"]]
+        self.assertEqual([m["memberId"] for m in archived], ["member-003", "member-004"])
+        self._probe(obj, "member-is-archived")
+        obj["account"]["relationships"].append(_inherit_relationship(
+            relationshipId="relationship-002",
+            customFieldTypeCode=1,
+            relationshipTypeCode="archived",
+            sourceObjectType="member",
+            sourceObjectId="member-003",
+            targetObjectType=None,
+            targetObjectId=None,
+        ))
+        self._assert_rejected(obj, "Member archival uses isArchived")
+
+    def test_anchor_archival_uses_type_1_row(self):
+        obj = self._copy("example-008-archived-system.json")
+        archived = obj["account"]["relationships"][0]
+        self.assertEqual(archived["relationshipTypeCode"], "archived")
+        self.assertEqual(archived["sourceObjectType"], "system")
+        self._probe(obj, "anchor-archived")
+        group = self._copy(EXAMPLE_012)
+        group["account"]["relationships"] = [_inherit_relationship(
+            relationshipId="relationship-001",
+            customFieldTypeCode=1,
+            relationshipTypeCode="archived",
+            sourceObjectType="group",
+            sourceObjectId="group-001",
+            targetObjectType=None,
+            targetObjectId=None,
+        )]
+        self._probe(group, "group-archived")
+        place = self._copy(EXAMPLE_012)
+        place["account"]["relationships"] = [_inherit_relationship(
+            relationshipId="relationship-001",
+            customFieldTypeCode=1,
+            relationshipTypeCode="archived",
+            sourceObjectType="place",
+            sourceObjectId="place-001",
+            targetObjectType=None,
+            targetObjectId=None,
+        )]
+        self._probe(place, "place-archived")
+
+    def test_member_to_member_friend_is_accepted(self):
+        obj = self._copy()
+        obj["account"]["relationships"] = [_inherit_relationship(
+            relationshipId="relationship-001",
+            customFieldTypeCode=2,
+            relationshipTypeCode="friend",
+            sourceObjectType="member",
+            sourceObjectId="member-001",
+            targetObjectType="member",
+            targetObjectId="member-002",
+        )]
+        self._probe(obj, "member-friend")
+
+    def test_member_and_anchor_other_combinations(self):
+        members = self._copy()
+        members["account"]["relationships"] = [_inherit_relationship(
+            relationshipId="relationship-001",
+            customFieldTypeCode=2,
+            relationshipTypeCode="sibling",
+            sourceObjectType="member",
+            sourceObjectId="member-001",
+            targetObjectType="member",
+            targetObjectId="member-002",
+        )]
+        self._probe(members, "member-sibling")
+        anchors = self._copy(EXAMPLE_012)
+        anchors["account"]["relationships"] = [_inherit_relationship(
+            relationshipId="relationship-001",
+            customFieldTypeCode=2,
+            relationshipTypeCode="related",
+            sourceObjectType="group",
+            sourceObjectId="group-001",
+            targetObjectType="place",
+            targetObjectId="place-001",
+        )]
+        self._probe(anchors, "group-place-related")
+
+    def test_invalid_relationship_combinations_are_rejected(self):
+        friend_anchors = self._copy(EXAMPLE_004)
+        friend_anchors["account"]["relationships"][0]["relationshipTypeCode"] = "friend"
+        self._assert_rejected(friend_anchors, "Friend is available only between Members")
+
+        mixed = self._copy()
+        mixed["account"]["relationships"] = [_inherit_relationship(
+            relationshipId="relationship-001",
+            customFieldTypeCode=2,
+            relationshipTypeCode="related",
+            sourceObjectType="member",
+            sourceObjectId="member-001",
+            targetObjectType="system",
+            targetObjectId="system-001",
+        )]
+        self._assert_rejected(mixed, "Anchors relate to anchors; Members relate to Members")
+
+        self_link = self._copy(EXAMPLE_004)
+        self_link["account"]["relationships"][0]["targetObjectId"] = "system-001"
+        self._assert_rejected(self_link, "two different objects")
+
+        myself_target = self._copy("example-007-evolving-uncertain-relationship.json")
+        myself_target["account"]["relationships"][0]["targetObjectType"] = "system"
+        myself_target["account"]["relationships"][0]["targetObjectId"] = "system-001"
+        self._assert_rejected(myself_target, "Type 1 requires a null target")
+
+        other_null = self._copy(EXAMPLE_004)
+        other_null["account"]["relationships"][0]["targetObjectType"] = None
+        other_null["account"]["relationships"][0]["targetObjectId"] = None
+        self._assert_rejected(other_null, "Type 2 requires a target")
+
+        unknown = self._copy(EXAMPLE_004)
+        unknown["account"]["relationships"][0]["relationshipTypeCode"] = "parent"
+        self._assert_rejected(unknown, "unsupported relationshipTypeCode")
+
+        missing = self._copy(EXAMPLE_004)
+        missing["account"]["relationships"][0]["sourceObjectId"] = "system-999"
+        self._assert_rejected(missing, "missing")
+
+        duplicate_pair = self._copy(EXAMPLE_004)
+        duplicate_pair["account"]["relationships"].append(_inherit_relationship(
+            relationshipId="relationship-005",
+            customFieldTypeCode=2,
+            relationshipTypeCode="related",
+            sourceObjectType="system",
+            sourceObjectId="system-001",
+            targetObjectType="system",
+            targetObjectId="system-002",
+        ))
+        self._assert_rejected(duplicate_pair, "duplicate directed pair")
+
+        legacy = self._copy(EXAMPLE_004)
+        legacy["account"]["relationships"][0]["fieldId"] = "custom-field-001"
+        self._assert_rejected(legacy, "fieldId")
+
+        reserved = self._copy(EXAMPLE_004)
+        reserved["account"]["relationships"][0]["customFieldTypeCode"] = 7
+        self._assert_rejected(reserved, "unsupported customFieldTypeCode")
+
+    def test_validation_ignores_key_order(self):
+        obj = self._copy(EXAMPLE_004)
+        rec = obj["account"]["relationships"][0]
+        obj["account"]["relationships"][0] = {key: rec[key] for key in reversed(list(rec))}
+        self.assertNotEqual(list(obj["account"]["relationships"][0]), RELATIONSHIP_KEY_ORDER)
+        system_models.validate_canonical_relationships(obj, "reordered")
+        system_models.validate_export(obj, "reordered")
+
+    def test_feed_import_keeps_legacy_relationship_shape(self):
+        path = ROOT / "fixtures" / "model-feeds" / "pluralbridge" / "model-feed-multiple.json"
+        export = json.loads(path.read_text(encoding="utf-8"))
+        system_models.validate_references(export, "feed")
+        rows = export["account"]["relationships"]
+        self.assertTrue(rows)
+        for rec in rows:
+            self.assertEqual(
+                list(rec),
+                ["relationshipId", "sourceAnchorId", "fieldId", "targetAnchorId"],
+            )
+            self.assertNotIn("relationshipTypeCode", rec)
+            self.assertNotIn("sourceObjectId", rec)
+
+    def test_relationship_generation_is_deterministic(self):
+        again = generate_system_models()
+        for name, obj in self.exports.items():
+            with self.subTest(name=name):
+                self.assertEqual(
+                    obj["account"].get("relationships") or [],
+                    again[name]["account"].get("relationships") or [],
+                )
+                for rec in obj["account"].get("relationships") or []:
+                    self.assertEqual(list(rec), RELATIONSHIP_KEY_ORDER)
+
+    def _spec_relationship(self):
+        return {
+            "relationshipId": "relationship-003",
+            "customFieldTypeCode": 2,
+            "relationshipTypeCode": "sibling",
+            "sourceObjectType": "system",
+            "sourceObjectId": "system-001",
+            "targetObjectType": "system",
+            "targetObjectId": "system-002",
+        }
+
+    def test_shape_defaults_omitted_policies_to_inherit(self):
+        shaped = system_models._shape_canonical_relationship(self._spec_relationship(), 1)
+        self.assertEqual(shaped["visibility"], {"mode": "inherit"})
+        self.assertEqual(shaped["permissions"], {"mode": "inherit"})
+        self.assertEqual(list(shaped), RELATIONSHIP_KEY_ORDER)
+
+    def test_shape_accepts_explicit_inherit_policies(self):
+        spec = self._spec_relationship()
+        spec["visibility"] = {"mode": "inherit"}
+        spec["permissions"] = {"mode": "inherit"}
+        shaped = system_models._shape_canonical_relationship(spec, 1)
+        self.assertEqual(shaped["visibility"], {"mode": "inherit"})
+        self.assertEqual(shaped["permissions"], {"mode": "inherit"})
+        self.assertEqual(spec["visibility"], {"mode": "inherit"})
+        self.assertEqual(spec["permissions"], {"mode": "inherit"})
+
+    def test_shape_rejects_unsupported_policies(self):
+        unsupported = (
+            {"mode": "explicit", "value": "self"},
+            {"mode": "unset"},
+            {"mode": "inherit", "value": "self"},
+            "inherit",
+            None,
+        )
+        for key in ("visibility", "permissions"):
+            for value in unsupported:
+                with self.subTest(key=key, value=value):
+                    spec = self._spec_relationship()
+                    spec[key] = value
+                    with self.assertRaises(AssertionError) as caught:
+                        system_models._shape_canonical_relationship(spec, 1)
+                    self.assertIn(f"unsupported {key}", str(caught.exception))
+                    self.assertEqual(spec[key], value)
+
+    def test_assemble_defaults_omitted_policies_and_accepts_inherit(self):
+        omitted = system_models.spec_004()
+        assembled = system_models.assemble(omitted)
+        for rec in assembled["account"]["relationships"]:
+            self.assertEqual(rec["visibility"], {"mode": "inherit"})
+            self.assertEqual(rec["permissions"], {"mode": "inherit"})
+
+        supplied = system_models.spec_004()
+        for rec in supplied["relationships"]:
+            rec["visibility"] = {"mode": "inherit"}
+            rec["permissions"] = {"mode": "inherit"}
+        assembled = system_models.assemble(supplied)
+        for rec in assembled["account"]["relationships"]:
+            self.assertEqual(rec["visibility"], {"mode": "inherit"})
+            self.assertEqual(rec["permissions"], {"mode": "inherit"})
+
+    def test_assemble_rejects_unsupported_policies(self):
+        spec = system_models.spec_004()
+        spec["relationships"][0]["visibility"] = {"mode": "explicit", "value": "self"}
+        with self.assertRaises(AssertionError) as caught:
+            system_models.assemble(spec)
+        self.assertIn("unsupported visibility", str(caught.exception))
+        self.assertEqual(
+            spec["relationships"][0]["visibility"],
+            {"mode": "explicit", "value": "self"},
+        )
+
+        spec = system_models.spec_004()
+        spec["relationships"][0]["permissions"] = {"mode": "unset"}
+        with self.assertRaises(AssertionError) as caught:
+            system_models.assemble(spec)
+        self.assertIn("unsupported permissions", str(caught.exception))
+        self.assertEqual(spec["relationships"][0]["permissions"], {"mode": "unset"})
+
+    def test_stored_records_reject_unsupported_policies(self):
+        for key, value in (
+            ("visibility", {"mode": "explicit", "value": "self"}),
+            ("permissions", {"mode": "unset"}),
+            ("visibility", {"mode": "inherit", "extra": True}),
+        ):
+            with self.subTest(key=key, value=value):
+                obj = self._copy(EXAMPLE_004)
+                obj["account"]["relationships"][0][key] = value
+                self._assert_rejected(obj, "inherit")
+
+    def test_canonical_identifiers_must_be_nonempty_strings(self):
+        malformed = ([], {}, 1, True, False, "")
+        for value in malformed:
+            with self.subTest(field="relationshipId", value=value):
+                obj = self._copy(EXAMPLE_004)
+                obj["account"]["relationships"][0]["relationshipId"] = value
+                with self.assertRaises(AssertionError) as caught:
+                    system_models.validate_references(obj, "probe")
+                self.assertIn("relationshipId must be a non-empty string", str(caught.exception))
+            with self.subTest(field="sourceObjectId", value=value):
+                obj = self._copy(EXAMPLE_004)
+                obj["account"]["relationships"][0]["sourceObjectId"] = value
+                with self.assertRaises(AssertionError) as caught:
+                    system_models.validate_references(obj, "probe")
+                self.assertIn("sourceObjectId must be a non-empty string", str(caught.exception))
+            with self.subTest(field="targetObjectId", value=value):
+                obj = self._copy(EXAMPLE_004)
+                obj["account"]["relationships"][0]["targetObjectId"] = value
+                with self.assertRaises(AssertionError) as caught:
+                    system_models.validate_references(obj, "probe")
+                self.assertIn("targetObjectId must be a non-empty string", str(caught.exception))
+
+        myself = self._copy("example-007-evolving-uncertain-relationship.json")
+        myself["account"]["relationships"][0]["targetObjectId"] = None
+        myself["account"]["relationships"][0]["targetObjectType"] = None
+        system_models.validate_references(myself, "null-target")
 
 
 class SimplyPluralRegressionTests(unittest.TestCase):
