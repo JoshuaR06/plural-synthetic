@@ -105,7 +105,7 @@
     "notes": [
       {
         "noteId": "note-001",
-        "body": "Synthetic account-level note for Group Collection of Systems.",
+        "body": "Synthetic note about a Group that contains Systems.",
         "supportsMarkdown": true,
         "title": "Example 10 note",
         "visibility": {

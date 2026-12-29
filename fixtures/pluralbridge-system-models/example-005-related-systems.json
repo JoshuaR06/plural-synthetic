@@ -20,8 +20,7 @@
         "pronouns": "she/her",
         "fieldIds": [],
         "noteIds": [
-          "note-001",
-          "note-002"
+          "note-001"
         ],
         "fronting": false
       },
@@ -44,14 +43,16 @@
         "isArchived": false,
         "pronouns": "she/they",
         "fieldIds": [],
-        "noteIds": [],
+        "noteIds": [
+          "note-002"
+        ],
         "fronting": true
       }
     ],
     "notes": [
       {
         "noteId": "note-001",
-        "body": "Synthetic note attached to The Harbor.",
+        "body": "Synthetic note about The Harbor.",
         "supportsMarkdown": true,
         "title": "Harbor note",
         "visibility": {
@@ -63,7 +64,7 @@
       },
       {
         "noteId": "note-002",
-        "body": "Synthetic note attached to The Archive. This note records that The Archive is related to The Harbor without being its parent or child.",
+        "body": "Synthetic note about The Archive. This note records that The Archive is related to The Harbor without being its parent or child.",
         "supportsMarkdown": true,
         "title": "Archive note",
         "visibility": {

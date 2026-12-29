@@ -170,13 +170,25 @@ FRONT_HISTORY = [
         "live": True, "custom": False, "customStatus": ""}),
 ]
 
+# `date` is the source creation timestamp. `color` and `lastOperationTime` use the source names.
+# Nova (synthetic-member-0001) owns 0001, 0003, and 0004. Ember owns 0002.
 NOTES = {
     "notes/1.json": [("synthetic-note-0001", {"title": "Synthetic note",
-        "note": "Fictional note body for tests.", "member": "synthetic-member-0001",
-        "date": MS(0, 20), "supportMarkdown": False})],
+        "note": "## Fictional heading\n\nThis note has **bold** and *italic* text.\n\n- First fictional item\n- Second fictional item\n",
+        "member": "synthetic-member-0001", "color": "#7C5CBF",
+        "date": MS(0, 20), "lastOperationTime": MS(0, 21), "supportMarkdown": True})],
     "notes/2.json": [("synthetic-note-0002", {"title": "",
         "note": "Fictional note with an empty title.", "member": "synthetic-member-0002",
-        "date": MS(1, 15), "supportMarkdown": False})],
+        "color": "#D9482B", "date": MS(1, 15), "lastOperationTime": MS(1, 16),
+        "supportMarkdown": False})],
+    "notes/3.json": [("synthetic-note-0003", {"title": "Literal markdown",
+        "note": "Fictional literal markdown: # not a heading, **not bold**, *not italic*.\n\n- not a list item\n",
+        "member": "synthetic-member-0001", "color": "#3D7EA6",
+        "date": MS(2, 10), "lastOperationTime": MS(2, 12), "supportMarkdown": False})],
+    "notes/4.json": [("synthetic-note-0004", {"title": "Unspecified markdown",
+        "note": "Fictional note whose markdown flag is null.", "member": "synthetic-member-0001",
+        "color": "#C47B2B", "date": MS(3, 8), "lastOperationTime": MS(3, 9),
+        "supportMarkdown": None})],
 }
 
 # Halcyon (0004) is archived and has no avatar on purpose.
@@ -210,6 +222,21 @@ def dump(obj):
     """Sorted-key JSON for Aurora, zip, and edge files. Do not use for canonical models."""
     return json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
+def notes_file_manifest(notes):
+    """One entry per Notes file. member_id comes from each note's member field.
+
+    A file must contain notes for exactly one member. The filename is not an owner.
+    """
+    entries = []
+    for path in sorted(notes):
+        members = {note["member"] for _, note in notes[path]}
+        if len(members) != 1:
+            raise AssertionError(
+                f"{path} holds notes for {sorted(members)}; one file must belong to one member")
+        entries.append({"filename": path, "member_id": next(iter(members)),
+                        "note_count": len(notes[path])})
+    return {"files": entries}
+
 def pluralbridge_files():
     """Aurora as a PluralBridge collection folder. Includes privacy buckets; canonical models do not."""
     files = {
@@ -226,6 +253,7 @@ def pluralbridge_files():
                         for mid in sorted(AVATAR_COLOURS)]},
     }
     files.update({path: wrap(recs) for path, recs in NOTES.items()})
+    files["manifest.json"] = notes_file_manifest(NOTES)
     return files
 
 def simplyplural_official():
@@ -321,14 +349,14 @@ def main():
     for path, obj in pb.items():
         full = os.path.join(out, "pluralbridge", path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
-        open(full, "w", encoding="utf-8").write(dump(obj))
+        open(full, "w", encoding="utf-8", newline="\n").write(dump(obj))
     write_zip(os.path.join(out, "pluralbridge-export.zip"), {p: dump(o) for p, o in pb.items()})
-    open(os.path.join(out, "simplyplural-official.json"), "w", encoding="utf-8").write(dump(simplyplural_official()))
+    open(os.path.join(out, "simplyplural-official.json"), "w", encoding="utf-8", newline="\n").write(dump(simplyplural_official()))
     write_zip(os.path.join(out, "avatars.zip"),
               {f"{mid}.png": png(rgb) for mid, rgb in AVATAR_COLOURS.items()})
     os.makedirs(os.path.join(out, "edge"))
     for name, obj in edge_variants().items():
-        open(os.path.join(out, "edge", name), "w", encoding="utf-8").write(dump(obj))
+        open(os.path.join(out, "edge", name), "w", encoding="utf-8", newline="\n").write(dump(obj))
     system_model_exports = gen_pluralbridge.emit_system_models(
         repo_root, out, sync_sample_output=args.sync_system_model_sample_output)
     check(out)

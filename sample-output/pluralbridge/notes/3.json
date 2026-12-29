@@ -1,0 +1,15 @@
+[
+  {
+    "content": {
+      "color": "#3D7EA6",
+      "date": 1756208800000,
+      "lastOperationTime": 1756216000000,
+      "member": "synthetic-member-0001",
+      "note": "Fictional literal markdown: # not a heading, **not bold**, *not italic*.\n\n- not a list item\n",
+      "supportMarkdown": false,
+      "title": "Literal markdown"
+    },
+    "exists": true,
+    "id": "synthetic-note-0003"
+  }
+]

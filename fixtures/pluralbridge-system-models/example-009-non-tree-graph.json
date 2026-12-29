@@ -20,9 +20,7 @@
         "pronouns": "she/her",
         "fieldIds": [],
         "noteIds": [
-          "note-001",
-          "note-002",
-          "note-003"
+          "note-001"
         ],
         "fronting": false
       },
@@ -45,7 +43,9 @@
         "isArchived": false,
         "pronouns": "she/they",
         "fieldIds": [],
-        "noteIds": [],
+        "noteIds": [
+          "note-002"
+        ],
         "fronting": false
       },
       {
@@ -56,16 +56,18 @@
         "isArchived": false,
         "pronouns": "he/they",
         "fieldIds": [],
-        "noteIds": [],
+        "noteIds": [
+          "note-003"
+        ],
         "fronting": true
       }
     ],
     "notes": [
       {
         "noteId": "note-001",
-        "body": "Synthetic note attached to System A.",
+        "body": "Synthetic note about System A.",
         "supportsMarkdown": true,
-        "title": "System A note",
+        "title": "Note about System A",
         "visibility": {
           "mode": "inherit"
         },
@@ -75,9 +77,9 @@
       },
       {
         "noteId": "note-002",
-        "body": "Synthetic note attached to System B.",
+        "body": "Synthetic note about System B.",
         "supportsMarkdown": true,
-        "title": "System B note",
+        "title": "Note about System B",
         "visibility": {
           "mode": "inherit"
         },
@@ -89,7 +91,7 @@
         "noteId": "note-003",
         "body": "This example uses graph relationships: A related to B, B sibling of C, and C associated with A.",
         "supportsMarkdown": true,
-        "title": "System C graph note",
+        "title": "Graph relationships note",
         "visibility": {
           "mode": "inherit"
         },

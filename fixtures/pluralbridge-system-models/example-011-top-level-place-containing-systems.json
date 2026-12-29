@@ -61,7 +61,7 @@
     "notes": [
       {
         "noteId": "note-001",
-        "body": "Synthetic account-level note for Place Collection of Systems.",
+        "body": "Synthetic note about a Place that contains Systems.",
         "supportsMarkdown": true,
         "title": "Example 11 note",
         "visibility": {

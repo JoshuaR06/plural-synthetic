@@ -20,8 +20,7 @@
         "pronouns": "she/her",
         "fieldIds": [],
         "noteIds": [
-          "note-001",
-          "note-002"
+          "note-001"
         ],
         "fronting": false
       },
@@ -44,7 +43,9 @@
         "isArchived": false,
         "pronouns": "they/them",
         "fieldIds": [],
-        "noteIds": [],
+        "noteIds": [
+          "note-002"
+        ],
         "fronting": true
       },
       {
@@ -62,7 +63,7 @@
     "notes": [
       {
         "noteId": "note-001",
-        "body": "Synthetic note attached to the parent System context.",
+        "body": "Synthetic note about the parent System context.",
         "supportsMarkdown": true,
         "title": "Main House note",
         "visibility": {
@@ -74,7 +75,7 @@
       },
       {
         "noteId": "note-002",
-        "body": "Synthetic note attached to the child System context.",
+        "body": "Synthetic note about the child System context.",
         "supportsMarkdown": true,
         "title": "Workshop note",
         "visibility": {

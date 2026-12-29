@@ -285,6 +285,7 @@ class FeedTemplateRegressionTests(unittest.TestCase):
         self.assertEqual(notes["id3"]["member"], names["Gilligan"]["_id"])
         member_ids = {member["_id"] for member in export["members"]}
         for note in export["notes"]:
+            self.assertEqual(note["title"], "")
             self.assertIn(note["member"], member_ids)
         for group in export["groups"]:
             for member_id in group["members"]:

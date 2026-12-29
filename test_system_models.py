@@ -13,10 +13,14 @@ import importlib.util
 import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 import system_models
-from generate import dump, dump_system_model, generate_system_models, simplyplural_official
+from generate import (
+    dump, dump_system_model, generate_system_models, notes_file_manifest,
+    pluralbridge_files, simplyplural_official, write_zip,
+)
 
 ROOT = Path(__file__).resolve().parent
 FIXTURES = ROOT / "fixtures" / "pluralbridge-system-models"
@@ -263,6 +267,33 @@ class SystemModelGenerationTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             system_models.validate_export(dup_note_id, "duplicate-note-id")
 
+        unresolved = copy.deepcopy(self.exports["example-001-simple-single-system.json"])
+        unresolved["account"]["members"][0]["noteIds"] = ["note-missing"]
+        with self.assertRaises(AssertionError) as unresolved_error:
+            system_models.validate_export(unresolved, "unresolved-member-note")
+        self.assertIn("note-missing", str(unresolved_error.exception))
+
+        unowned = copy.deepcopy(self.exports["example-001-simple-single-system.json"])
+        for member in unowned["account"]["members"]:
+            member["noteIds"] = []
+        with self.assertRaises(AssertionError) as unowned_error:
+            system_models.validate_export(unowned, "note-without-member")
+        self.assertIn("member noteIds", str(unowned_error.exception))
+
+        shared = copy.deepcopy(self.exports["example-001-simple-single-system.json"])
+        for member in shared["account"]["members"]:
+            if member["memberId"] == "member-002":
+                member["noteIds"] = list(member["noteIds"]) + ["note-001"]
+        with self.assertRaises(AssertionError) as shared_error:
+            system_models.validate_export(shared, "duplicate-member-note-pair")
+        self.assertIn("more than one member owner", str(shared_error.exception))
+
+        anchor_owned = copy.deepcopy(self.exports["example-001-simple-single-system.json"])
+        anchor_owned["account"]["anchors"][0]["noteIds"] = ["note-001"]
+        with self.assertRaises(AssertionError) as anchor_error:
+            system_models.validate_export(anchor_owned, "anchor-note-owner")
+        self.assertIn("must not own notes", str(anchor_error.exception))
+
     def test_approved_relationship_rows(self):
         """Independent checks for the approved relationship shape across the 12 examples."""
         ex7 = self.exports["example-007-evolving-uncertain-relationship.json"]
@@ -315,6 +346,48 @@ class SystemModelGenerationTests(unittest.TestCase):
                 self.assertEqual(generated_text, fixture_text)
                 self.assertEqual(generated_text, sample_text)
 
+    def test_member_note_ownership(self):
+        """Each canonical note has one member owner and no anchor owner."""
+        expected = {
+            "example-001-simple-single-system.json": {"note-001": "member-001"},
+            "example-002-multiple-top-level-systems.json": {"note-001": "member-003"},
+            "example-003-parent-child-system.json": {
+                "note-001": "member-001", "note-002": "member-003"},
+            "example-004-sibling-systems.json": {
+                "note-001": "member-001", "note-002": "member-003"},
+            "example-005-related-systems.json": {
+                "note-001": "member-001", "note-002": "member-003"},
+            "example-006-subsystem.json": {
+                "note-001": "member-001", "note-002": "member-004"},
+            "example-007-evolving-uncertain-relationship.json": {
+                "note-001": "member-001", "note-002": "member-003"},
+            "example-008-archived-system.json": {
+                "note-001": "member-001", "note-002": "member-003"},
+            "example-009-non-tree-graph.json": {
+                "note-001": "member-001", "note-002": "member-003", "note-003": "member-004"},
+            "example-010-top-level-group-containing-systems.json": {"note-001": "member-001"},
+            "example-011-top-level-place-containing-systems.json": {"note-001": "member-001"},
+            "example-012-non-system-anchors.json": {},
+        }
+        self.assertEqual(set(expected), set(self.exports))
+        for name, wanted in expected.items():
+            with self.subTest(name=name):
+                account = self.exports[name]["account"]
+                found = {}
+                for member in account["members"]:
+                    for note_id in member["noteIds"]:
+                        self.assertNotIn(note_id, found)
+                        found[note_id] = member["memberId"]
+                self.assertEqual(found, wanted)
+                note_ids = [note["noteId"] for note in account.get("notes") or []]
+                self.assertEqual(set(found), set(note_ids))
+                self.assertEqual(len(note_ids), len(set(note_ids)))
+                for anchor in account["anchors"]:
+                    self.assertNotIn("noteIds", anchor)
+                for note in account.get("notes") or []:
+                    self.assertNotIn("attached to", note["body"])
+                    self.assertNotIn("systemId", note)
+
     def test_matches_canonical_fixtures(self):
         """Generated text equals the committed fixture and the sample-output copy."""
         for name, generated in self.exports.items():
@@ -338,6 +411,114 @@ class SimplyPluralRegressionTests(unittest.TestCase):
         open_fronts = [e for e in export["frontHistory"] if "endTime" not in e]
         self.assertEqual(len(open_fronts), 2)
         self.assertTrue(all(m["_id"].startswith("synthetic-") for m in export["members"]))
+
+    def test_aurora_note_ownership_markdown_and_manifest(self):
+        export = simplyplural_official()
+        notes = {note["_id"]: note for note in export["notes"]}
+        self.assertEqual(list(notes), [
+            "synthetic-note-0001", "synthetic-note-0002",
+            "synthetic-note-0003", "synthetic-note-0004",
+        ])
+        self.assertEqual(len(set(notes)), 4)
+        owners = {}
+        for note in notes.values():
+            owners.setdefault(note["member"], 0)
+            owners[note["member"]] += 1
+        self.assertEqual(owners, {
+            "synthetic-member-0001": 3,
+            "synthetic-member-0002": 1,
+        })
+        self.assertEqual(notes["synthetic-note-0001"]["member"], "synthetic-member-0001")
+        self.assertEqual(notes["synthetic-note-0002"]["member"], "synthetic-member-0002")
+        self.assertEqual(notes["synthetic-note-0003"]["member"], "synthetic-member-0001")
+        self.assertEqual(notes["synthetic-note-0004"]["member"], "synthetic-member-0001")
+        self.assertEqual(notes["synthetic-note-0002"]["title"], "")
+        rendered = notes["synthetic-note-0001"]
+        self.assertIs(rendered["supportMarkdown"], True)
+        for token in ("## Fictional heading", "**bold**", "*italic*", "- First fictional item"):
+            self.assertIn(token, rendered["note"])
+        literal = notes["synthetic-note-0003"]
+        self.assertIs(literal["supportMarkdown"], False)
+        for token in ("# not a heading", "**not bold**", "*not italic*", "- not a list item"):
+            self.assertIn(token, literal["note"])
+        self.assertIsNone(notes["synthetic-note-0004"]["supportMarkdown"])
+        for note in notes.values():
+            self.assertIsInstance(note["color"], str)
+            self.assertIsInstance(note["date"], int)
+            self.assertIsInstance(note["lastOperationTime"], int)
+            self.assertGreater(note["lastOperationTime"], note["date"])
+        files = pluralbridge_files()
+        manifest = files["manifest.json"]
+        self.assertEqual(manifest, notes_file_manifest({
+            path: [(rec["id"], rec["content"]) for rec in wrapped]
+            for path, wrapped in files.items() if path.startswith("notes/")
+        }))
+        self.assertEqual(
+            [(entry["filename"], entry["member_id"], entry["note_count"]) for entry in manifest["files"]],
+            [
+                ("notes/1.json", "synthetic-member-0001", 1),
+                ("notes/2.json", "synthetic-member-0002", 1),
+                ("notes/3.json", "synthetic-member-0001", 1),
+                ("notes/4.json", "synthetic-member-0001", 1),
+            ],
+        )
+        self.assertIn("manifest.json", files)
+        for entry in manifest["files"]:
+            members = {rec["content"]["member"] for rec in files[entry["filename"]]}
+            self.assertEqual(members, {entry["member_id"]})
+            self.assertEqual(len(files[entry["filename"]]), entry["note_count"])
+        by_id = {
+            rec["id"]: rec["content"]
+            for path, wrapped in files.items() if path.startswith("notes/")
+            for rec in wrapped
+        }
+        self.assertEqual(set(by_id), set(notes))
+        for note_id, content in by_id.items():
+            official = dict(notes[note_id])
+            official.pop("_id")
+            self.assertEqual(content, official)
+        renamed = {
+            "notes/z-last.json": [(rec["id"], rec["content"]) for rec in files["notes/1.json"]],
+            "notes/a-first.json": [(rec["id"], rec["content"]) for rec in files["notes/2.json"]],
+        }
+        renamed_manifest = notes_file_manifest(renamed)
+        self.assertEqual(
+            [(entry["filename"], entry["member_id"], entry["note_count"]) for entry in renamed_manifest["files"]],
+            [
+                ("notes/a-first.json", "synthetic-member-0002", 1),
+                ("notes/z-last.json", "synthetic-member-0001", 1),
+            ],
+        )
+        mixed = {"notes/mixed.json": renamed["notes/a-first.json"] + renamed["notes/z-last.json"]}
+        with self.assertRaises(AssertionError):
+            notes_file_manifest(mixed)
+        wrong_owner = copy.deepcopy(manifest)
+        wrong_owner["files"][0]["member_id"] = "synthetic-member-0002"
+        self.assertNotEqual(wrong_owner, notes_file_manifest({
+            path: [(rec["id"], rec["content"]) for rec in wrapped]
+            for path, wrapped in files.items() if path.startswith("notes/")
+        }))
+        wrong_count = copy.deepcopy(manifest)
+        wrong_count["files"][0]["note_count"] = 9
+        self.assertNotEqual(wrong_count, manifest)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "pluralbridge"
+            for path, obj in files.items():
+                target = folder / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(dump(obj).encode("utf-8"))
+            entries = {path: dump(obj) for path, obj in files.items()}
+            first_zip = root / "pluralbridge-export.zip"
+            second_zip = root / "pluralbridge-export-again.zip"
+            write_zip(str(first_zip), entries)
+            write_zip(str(second_zip), {path: dump(obj) for path, obj in pluralbridge_files().items()})
+            self.assertEqual(first_zip.read_bytes(), second_zip.read_bytes())
+            with zipfile.ZipFile(first_zip) as archive:
+                self.assertEqual(sorted(archive.namelist()), sorted(files))
+                for name in files:
+                    self.assertEqual(archive.read(name), (folder / name).read_bytes())
+                self.assertEqual(archive.read("manifest.json"), (folder / "manifest.json").read_bytes())
 
     def test_dump_is_deterministic(self):
         export = simplyplural_official()

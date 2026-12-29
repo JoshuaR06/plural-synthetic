@@ -20,8 +20,7 @@
         "pronouns": "she/her",
         "fieldIds": [],
         "noteIds": [
-          "note-001",
-          "note-002"
+          "note-001"
         ],
         "fronting": false
       },
@@ -45,7 +44,9 @@
         "isArchived": true,
         "pronouns": "she/her",
         "fieldIds": [],
-        "noteIds": [],
+        "noteIds": [
+          "note-002"
+        ],
         "fronting": false
       },
       {
@@ -64,10 +65,10 @@
     "notes": [
       {
         "noteId": "note-001",
-        "body": "Synthetic note attached to the active Current System.",
+        "body": "Synthetic note about the active Current System.",
         "isArchived": false,
         "supportsMarkdown": true,
-        "title": "Current System note",
+        "title": "Current context note",
         "visibility": {
           "mode": "inherit"
         },

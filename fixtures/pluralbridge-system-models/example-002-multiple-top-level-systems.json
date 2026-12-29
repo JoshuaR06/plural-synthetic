@@ -19,9 +19,7 @@
         "isArchived": false,
         "pronouns": "she/her",
         "fieldIds": [],
-        "noteIds": [
-          "note-001"
-        ],
+        "noteIds": [],
         "fronting": false
       },
       {
@@ -43,7 +41,9 @@
         "isArchived": false,
         "pronouns": "she/they",
         "fieldIds": [],
-        "noteIds": [],
+        "noteIds": [
+          "note-001"
+        ],
         "fronting": false
       }
     ],

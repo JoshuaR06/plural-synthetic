@@ -20,8 +20,7 @@
         "pronouns": "she/her",
         "fieldIds": [],
         "noteIds": [
-          "note-001",
-          "note-002"
+          "note-001"
         ],
         "fronting": false
       },
@@ -55,7 +54,9 @@
         "isArchived": false,
         "pronouns": "they/them",
         "fieldIds": [],
-        "noteIds": [],
+        "noteIds": [
+          "note-002"
+        ],
         "fronting": false
       },
       {
@@ -73,7 +74,7 @@
     "notes": [
       {
         "noteId": "note-001",
-        "body": "Synthetic note attached to The Harbor.",
+        "body": "Synthetic note about The Harbor.",
         "supportsMarkdown": true,
         "title": "Harbor note",
         "visibility": {
