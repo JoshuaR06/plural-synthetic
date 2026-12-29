@@ -44,18 +44,11 @@
       {
         "fieldId": "custom-field-001",
         "customFieldTypeCode": 5,
-        "description": "Synthetic custom field owned by Popeye.",
+        "description": "Navigator",
         "fieldName": "Member Role",
-        "fieldType": "text",
         "objectId": "member-001",
         "objectType": "member",
-        "supportsMarkdown": false,
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "rank": 1
       },
       {
         "fieldId": "custom-field-002",

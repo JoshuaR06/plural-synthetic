@@ -78,18 +78,29 @@
       {
         "fieldId": "custom-field-002",
         "customFieldTypeCode": 5,
-        "description": "Synthetic custom field owned by member A across all placements.",
+        "description": "Host",
         "fieldName": "Member Role",
-        "fieldType": "text",
         "objectId": "member-001",
         "objectType": "member",
-        "supportsMarkdown": false,
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "rank": 1
+      },
+      {
+        "fieldId": "custom-field-003",
+        "customFieldTypeCode": 5,
+        "description": null,
+        "fieldName": "Member Role",
+        "objectId": "member-001",
+        "objectType": "member",
+        "rank": 2
+      },
+      {
+        "fieldId": "custom-field-004",
+        "customFieldTypeCode": 5,
+        "description": "Blue",
+        "fieldName": "Favorite color",
+        "objectId": "member-001",
+        "objectType": "member",
+        "rank": 3
       }
     ],
     "anchors": [

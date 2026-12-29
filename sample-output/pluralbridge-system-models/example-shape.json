@@ -32,16 +32,11 @@
       {
         "fieldId": "field-1",
         "customFieldTypeCode": 5,
+        "description": "Host",
+        "fieldName": "Member Role",
         "objectId": "member-A",
         "objectType": "member",
-        "fieldName": "Member Role",
-        "description": "Synthetic custom field owned by Member A.",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "rank": 1
       }
     ],
     "anchors": [

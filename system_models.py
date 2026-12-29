@@ -89,6 +89,16 @@ CUSTOM_FIELD_TYPE_CODES = {
 # Type code -> object types that may own a field of that type.
 CUSTOM_FIELD_OWNER_TYPES = {5: ("member",), 6: tuple(ANCHOR_ID_FIELDS)}
 CUSTOM_FIELD_OWNERSHIP_KEYS = ("customFieldTypeCode", "objectId", "objectType")
+# Type 5 Member records. Generation emits this key order; validation ignores order.
+MEMBER_FIELD_KEYS = (
+    "fieldId", "customFieldTypeCode", "description", "fieldName",
+    "objectId", "objectType", "rank",
+)
+MEMBER_FIELD_LEGACY_KEYS = ("fieldType", "supportsMarkdown", "visibility", "permissions")
+MEMBER_FIELD_NAME_MAX = 510
+MEMBER_FIELD_RANK_MAX = 2147483647
+# Tabs are invalid in names. These line breaks are invalid in names and in values.
+MEMBER_FIELD_LINE_BREAKS = ("\r", "\n", "\u0085", "\u2028", "\u2029")
 
 FIXED_AUDIT = {"createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z"}
 # Both stamps are this constant. assemble does not read the clock.
@@ -160,10 +170,12 @@ def front_rec(front_id, member_ids, started, ended, live, status, archived=None)
 
 
 def field_rec(field_id, name, description, object_type, object_id):
-    """Payload-bearing field owned directly by one Member (type 5) or one Anchor (type 6).
+    """Type 6 Anchor field. Member fields use member_field_rec.
 
     Uses customFieldId until _shape_custom_field normalizes to fieldId.
     """
+    assert object_type != "member", (
+        f"custom field {field_id}: Member fields use member_field_rec")
     codes = [code for code, types in CUSTOM_FIELD_OWNER_TYPES.items() if object_type in types]
     assert codes, f"custom field {field_id}: invalid owner type {object_type!r}"
     return {
@@ -175,6 +187,74 @@ def field_rec(field_id, name, description, object_type, object_id):
         "customFieldTypeCode": codes[0],
         "objectId": object_id,
         "objectType": object_type,
+    }
+
+
+def _utf16_units(text):
+    """UTF-16 code units, matching SQL Server nvarchar length."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def _has_line_break(text):
+    return any(mark in text for mark in MEMBER_FIELD_LINE_BREAKS)
+
+
+def member_field_error(name, value):
+    """Stored-record rules for a type 5 name and value. Returns an error or None.
+
+    The stored name must already be trimmed of surrounding spaces. Tabs and
+    prohibited line breaks are invalid in names. Values may be null, empty, or
+    contain tabs; prohibited line breaks are invalid in values.
+    """
+    if not isinstance(name, str):
+        return "fieldName must be a string"
+    if name != name.strip(" "):
+        return "fieldName must already be trimmed"
+    if name == "":
+        return "fieldName must be non-blank"
+    if _utf16_units(name) > MEMBER_FIELD_NAME_MAX:
+        return f"fieldName exceeds {MEMBER_FIELD_NAME_MAX} UTF-16 units"
+    if "\t" in name:
+        return "fieldName must not contain a tab"
+    if _has_line_break(name):
+        return "fieldName must not contain a line break"
+    if value is not None and not isinstance(value, str):
+        return "description must be null or a string"
+    if isinstance(value, str) and _has_line_break(value):
+        return "description must not contain a line break"
+    return None
+
+
+def member_rank_error(rank):
+    """Stored rank may be null. A non-null rank is an integer from 1 to 2147483647."""
+    if rank is None:
+        return None
+    if type(rank) is not int or rank < 1 or rank > MEMBER_FIELD_RANK_MAX:
+        return "rank must be null or an integer from 1 to 2147483647"
+    return None
+
+
+def member_field_rec(field_id, member_id, name, value, rank):
+    """Type 5 Member field. Surrounding spaces on the input name are trimmed.
+
+    Tabs and prohibited line breaks in the input name are rejected and are not
+    trimmed away. Generated ranks are positive integers; assemble checks 1..n.
+    """
+    assert isinstance(name, str), f"custom field {field_id}: fieldName must be a string"
+    trimmed = name.strip(" ")
+    error = member_field_error(trimmed, value)
+    assert error is None, f"custom field {field_id}: {error}"
+    rank_error = member_rank_error(rank)
+    assert rank_error is None and rank is not None, (
+        f"custom field {field_id}: generated rank must be a positive integer")
+    return {
+        "customFieldId": field_id,
+        "customFieldTypeCode": 5,
+        "description": value,
+        "fieldName": trimmed,
+        "objectId": member_id,
+        "objectType": "member",
+        "rank": rank,
     }
 
 
@@ -217,8 +297,8 @@ def scope_rec(scope_id, member_ids, name="Private"):
 def _ensure_inherit_settings(rec):
     """Add approved inherit visibility/permissions without overwriting explicit values.
 
-    Applied to notes, custom fields, and tree occurrences. Shared members do not
-    receive these keys; do not derive them from the omitted privacy collections.
+    Applied to notes, type 6 and relationship-label custom fields, and tree
+    occurrences. Type 5 Member fields and shared members do not receive these keys.
     """
     if "visibility" not in rec:
         rec["visibility"] = dict(INHERIT_SETTING)
@@ -324,10 +404,22 @@ def _shape_relationship(rel, index):
 
 
 def _shape_custom_field(rec):
-    """Normalize field_rec (customFieldId) and relationship_field_rec (fieldId) to one shape."""
+    """Normalize field records to the serialized shape.
+
+    Type 5 Member fields emit MEMBER_FIELD_KEYS and no inherit settings.
+    Unexpected type 5 properties are rejected before serialization.
+    Type 6 and relationship-label fields keep identifier-first sorted keys
+    with visibility and permissions last.
+    """
     payload = dict(rec)
     if "customFieldId" in payload:
         payload["fieldId"] = payload.pop("customFieldId")
+    if payload.get("customFieldTypeCode") == 5:
+        extra = [key for key in payload if key not in MEMBER_FIELD_KEYS]
+        assert not extra, (
+            f"custom field {payload.get('fieldId')}: unexpected type 5 properties {extra}")
+        shaped = {key: payload[key] for key in MEMBER_FIELD_KEYS}
+        return shaped
     shaped = _id_first(payload, "fieldId", extra_last=("visibility", "permissions"))
     return _ensure_inherit_settings(shaped)
 
@@ -388,6 +480,15 @@ def assemble(spec):
     fields = list(spec.get("custom_fields", []))
     front_history = list(spec.get("front_history", []))
     system_links = list(spec.get("system_links", []))
+
+    ranks_by_member = defaultdict(list)
+    for rec in fields:
+        if rec.get("customFieldTypeCode") == 5 or rec.get("objectType") == "member":
+            ranks_by_member[rec["objectId"]].append(rec.get("rank"))
+    for member_id, ranks in ranks_by_member.items():
+        expected = list(range(1, len(ranks) + 1))
+        assert ranks == expected, (
+            f"{spec['example_id']}: member {member_id} generated ranks {ranks} != {expected}")
 
     for _owner, object_type, object_id, _role in system_links + list(spec.get("account_links", [])):
         assert object_type != "customField", (
@@ -607,10 +708,10 @@ def spec_001():
         ],
         "custom_fields": [
             field_rec("custom-field-001", "System Role", "Synthetic custom field example.", "system", harbor),
-            # Member A occurs under three anchors and owns this one field.
-            field_rec("custom-field-002", "Member Role",
-                      "Synthetic custom field owned by member A across all placements.",
-                      "member", "member-001"),
+            # Member A occurs under three anchors and owns these three field records once each.
+            member_field_rec("custom-field-002", "member-001", "Member Role", "Host", 1),
+            member_field_rec("custom-field-003", "member-001", "Member Role", None, 2),
+            member_field_rec("custom-field-004", "member-001", "Favorite color", "Blue", 3),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted", "Synthetic privacy bucket.")],
         "visibility_scopes": [scope_rec("visibility-scope-001", ["member-001"])],
@@ -1368,8 +1469,7 @@ def spec_012():
         ],
         # Ownership without any System: one Member, one Group, and one Place owner.
         "custom_fields": [
-            field_rec("custom-field-001", "Member Role",
-                      "Synthetic custom field owned by Popeye.", "member", "member-001"),
+            member_field_rec("custom-field-001", "member-001", "Member Role", "Navigator", 1),
             field_rec("custom-field-002", "Group Purpose",
                       "Synthetic custom field owned by The Harbor group.", "group", "group-001"),
             field_rec("custom-field-003", "Place Purpose",
@@ -1565,7 +1665,11 @@ def validate_references(export, name="export"):
 
     for rec in account.get("customFields") or []:
         assert rec["fieldId"] in field_ids
-        _assert_inherit_settings(rec, name, f"custom field {rec['fieldId']}")
+        if rec.get("customFieldTypeCode") == 5:
+            assert "visibility" not in rec and "permissions" not in rec, (
+                f"{name}: custom field {rec['fieldId']} type 5 must not carry visibility or permissions")
+        else:
+            _assert_inherit_settings(rec, name, f"custom field {rec['fieldId']}")
     seen_rel_ids = []
     for rec in account.get("relationships") or []:
         rid = rec.get("relationshipId")
@@ -1826,6 +1930,30 @@ def validate_custom_field_ownership(export, name="export"):
             f"{name}: custom field {fid} objectId must be an id")
         assert (object_type, object_id) in owners, (
             f"{name}: custom field {fid} owner {object_type} {object_id} missing")
+        if code == 5:
+            for key in MEMBER_FIELD_LEGACY_KEYS:
+                assert key not in rec, (
+                    f"{name}: custom field {fid} type 5 must not carry {key}")
+
+
+def validate_member_field_records(export, name="export"):
+    """Type 5 records: required keys, stored name and value, and nullable rank.
+
+    Key order is not checked here. Generation and regression tests enforce the
+    serialized order. Rank uniqueness is not required.
+    """
+    for rec in _acct(export).get("customFields") or []:
+        if rec.get("customFieldTypeCode") != 5:
+            continue
+        fid = rec.get("fieldId")
+        missing = [key for key in MEMBER_FIELD_KEYS if key not in rec]
+        assert not missing, f"{name}: custom field {fid} missing {', '.join(missing)}"
+        extra = [key for key in rec if key not in MEMBER_FIELD_KEYS]
+        assert not extra, f"{name}: custom field {fid} has unexpected keys {extra}"
+        error = member_field_error(rec["fieldName"], rec["description"])
+        assert error is None, f"{name}: custom field {fid} {error}"
+        rank_error = member_rank_error(rec["rank"])
+        assert rank_error is None, f"{name}: custom field {fid} {rank_error}"
 
 
 def validate_member_note_ownership(export, name="export"):
@@ -1855,6 +1983,7 @@ def validate_export(export, name="export"):
     validate_unique_memberships(export, name)
     validate_references(export, name)
     validate_custom_field_ownership(export, name)
+    validate_member_field_records(export, name)
     validate_member_note_ownership(export, name)
     validate_topology(export, name)
 

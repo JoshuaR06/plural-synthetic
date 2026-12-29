@@ -167,7 +167,12 @@ class SystemModelGenerationTests(unittest.TestCase):
         inherit = shape["account"]["notes"][0]["visibility"]
         self.assertEqual(inherit, {"mode": "inherit"})
         self.assertEqual(shape["account"]["notes"][0]["permissions"], inherit)
-        self.assertEqual(shape["account"]["customFields"][0]["visibility"], inherit)
+        shape_field = shape["account"]["customFields"][0]
+        self.assertEqual(shape_field["customFieldTypeCode"], 5)
+        self.assertEqual(shape_field["description"], "Host")
+        self.assertEqual(shape_field["rank"], 1)
+        self.assertNotIn("visibility", shape_field)
+        self.assertNotIn("permissions", shape_field)
         explicit = shape["account"]["tree"][0]["members"][0]["visibility"]
         self.assertEqual(explicit["mode"], "explicit")
 
@@ -187,8 +192,14 @@ class SystemModelGenerationTests(unittest.TestCase):
                     self.assertEqual(rec["permissions"], inherit)
                     self.assertNotIn("fronting", rec)
                 for rec in account.get("customFields") or []:
-                    self.assertEqual(rec["visibility"], inherit)
-                    self.assertEqual(rec["permissions"], inherit)
+                    if rec.get("customFieldTypeCode") == 5:
+                        self.assertNotIn("visibility", rec)
+                        self.assertNotIn("permissions", rec)
+                        self.assertNotIn("fieldType", rec)
+                        self.assertNotIn("supportsMarkdown", rec)
+                    else:
+                        self.assertEqual(rec["visibility"], inherit)
+                        self.assertEqual(rec["permissions"], inherit)
                 for node in system_models.walk_tree(account["tree"]):
                     for occ in node.get("members") or []:
                         self.assertEqual(occ["visibility"], inherit)
@@ -464,6 +475,7 @@ OWNED_FIELD_KEY_ORDER = [
     "fieldId", "customFieldTypeCode", "description", "fieldName", "fieldType",
     "objectId", "objectType", "supportsMarkdown", "visibility", "permissions",
 ]
+MEMBER_FIELD_KEY_ORDER = list(system_models.MEMBER_FIELD_KEYS)
 EXAMPLE_001 = "example-001-simple-single-system.json"
 EXAMPLE_004 = "example-004-sibling-systems.json"
 EXAMPLE_012 = "example-012-non-system-anchors.json"
@@ -472,7 +484,12 @@ _SYSTEM_1 = ("custom-field-001", 6, "system", "system-001")
 _SYSTEM_2 = ("custom-field-002", 6, "system", "system-002")
 # exampleId -> [(fieldId, customFieldTypeCode, objectType, objectId)] in serialized order.
 EXPECTED_FIELD_OWNERS = {
-    "example-001": [_SYSTEM_1, ("custom-field-002", 5, "member", "member-001")],
+    "example-001": [
+        _SYSTEM_1,
+        ("custom-field-002", 5, "member", "member-001"),
+        ("custom-field-003", 5, "member", "member-001"),
+        ("custom-field-004", 5, "member", "member-001"),
+    ],
     "example-002": [_SYSTEM_1, _SYSTEM_2],
     "example-003": [_SYSTEM_1],
     "example-004": [_SYSTEM_1],
@@ -490,8 +507,19 @@ EXPECTED_FIELD_OWNERS = {
     ],
 }
 ADDED_FIELDS = {
-    "example-001": {"custom-field-002"},
+    "example-001": {"custom-field-002", "custom-field-003", "custom-field-004"},
     "example-012": {"custom-field-001", "custom-field-002", "custom-field-003"},
+}
+# Type 5 records after Stage 2. description is the stored value.
+EXPECTED_MEMBER_FIELDS = {
+    "example-001": [
+        ("custom-field-002", "member-001", "Member Role", "Host", 1),
+        ("custom-field-003", "member-001", "Member Role", None, 2),
+        ("custom-field-004", "member-001", "Favorite color", "Blue", 3),
+    ],
+    "example-012": [
+        ("custom-field-001", "member-001", "Member Role", "Navigator", 1),
+    ],
 }
 
 
@@ -552,7 +580,7 @@ class CustomFieldOwnershipTests(unittest.TestCase):
                     kept = [
                         {k: v for k, v in f.items() if k not in OWNERSHIP_KEYS}
                         for f in obj["account"].get("customFields") or []
-                        if f["fieldId"] not in added
+                        if f["fieldId"] not in added and f.get("customFieldTypeCode") != 5
                     ]
                     self.assertEqual(_digest(kept), expected)
 
@@ -571,7 +599,7 @@ class CustomFieldOwnershipTests(unittest.TestCase):
         found = [(row[1], row[2]) for obj in self.fixtures.values() for row in _owner_rows(obj)]
         self.assertEqual(
             {pair: found.count(pair) for pair in set(found)},
-            {(5, "member"): 2, (6, "system"): 11, (6, "group"): 1, (6, "place"): 1},
+            {(5, "member"): 4, (6, "system"): 11, (6, "group"): 1, (6, "place"): 1},
         )
         self.assertEqual(system_models.CUSTOM_FIELD_TYPE_CODES, {
             1: "Relationship (Myself)", 2: "Relationship (Other)", 3: "Visibility",
@@ -661,19 +689,45 @@ class CustomFieldOwnershipTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             system_models.assemble(spec)
 
+    def _assert_member_fields_once(self, obj, member_id, field_ids):
+        owned = [row[0] for row in _owner_rows(obj) if row[2:] == ("member", member_id)]
+        self.assertEqual(owned, list(field_ids))
+        text = dump_system_model(obj)
+        for field_id in field_ids:
+            self.assertEqual(text.count(f'"{field_id}"'), 1)
+        for node in system_models.walk_tree(obj["account"]["tree"]):
+            for occ in node.get("members") or []:
+                if occ["memberId"] == member_id:
+                    self.assertEqual(set(occ), {"memberId", "visibility", "permissions"})
+
     def test_repeated_placements_keep_one_field(self):
         obj = self.exports[EXAMPLE_001]
         placements = [
-            (node["anchorId"], occ)
+            node["anchorId"]
             for node in system_models.walk_tree(obj["account"]["tree"])
             for occ in node["members"] if occ["memberId"] == "member-001"
         ]
-        self.assertEqual([anchor for anchor, _occ in placements], ["system-001", "group-001", "group-003"])
-        for _anchor, occ in placements:
-            self.assertEqual(set(occ), {"memberId", "visibility", "permissions"})
-        owned = [row for row in _owner_rows(obj) if row[2:] == ("member", "member-001")]
-        self.assertEqual(owned, [("custom-field-002", 5, "member", "member-001")])
-        self.assertEqual(dump_system_model(obj).count('"custom-field-002"'), 1)
+        self.assertEqual(placements, ["system-001", "group-001", "group-003"])
+        self._assert_member_fields_once(
+            obj, "member-001", ["custom-field-002", "custom-field-003", "custom-field-004"])
+
+        spec = system_models.spec_012()
+        spec["custom_fields"] = [
+            system_models.member_field_rec("custom-field-001", "member-001", "Member Role", "Navigator", 1),
+            system_models.member_field_rec("custom-field-004", "member-001", "Watch", "Deck", 2),
+            spec["custom_fields"][1],
+            spec["custom_fields"][2],
+        ]
+        one_placement = system_models.assemble(spec)
+        popeye_placements = [
+            node["anchorId"]
+            for node in system_models.walk_tree(one_placement["account"]["tree"])
+            for occ in node["members"] if occ["memberId"] == "member-001"
+        ]
+        self.assertEqual(popeye_placements, ["group-001"])
+        self._assert_member_fields_once(
+            one_placement, "member-001", ["custom-field-001", "custom-field-004"])
+        system_models.validate_export(one_placement, "one-placement-two-fields")
 
     def test_ownership_independent_of_placement(self):
         expected = self.exports[EXAMPLE_012]["account"]["customFields"]
@@ -708,7 +762,7 @@ class CustomFieldOwnershipTests(unittest.TestCase):
         spec["account_placements"][3] = ("account-012", "place", "shared-id", "group", "group-002", 1)
         spec["place_memberships"] = [("shared-id", "member-003", 1)]
         spec["custom_fields"] = [
-            system_models.field_rec("custom-field-001", "One", "Member field.", "member", "shared-id"),
+            system_models.member_field_rec("custom-field-001", "shared-id", "One", "Member field.", 1),
             system_models.field_rec("custom-field-002", "Two", "Place field.", "place", "shared-id"),
         ]
         obj = system_models.assemble(spec)
@@ -727,9 +781,231 @@ class CustomFieldOwnershipTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(dump_system_model(obj), dump_system_model(again[name]))
                 for f in _owned_fields(obj):
-                    self.assertEqual(list(f), OWNED_FIELD_KEY_ORDER)
+                    expected = (MEMBER_FIELD_KEY_ORDER if f["customFieldTypeCode"] == 5
+                                else OWNED_FIELD_KEY_ORDER)
+                    self.assertEqual(list(f), expected)
         keys = list(self.exports[EXAMPLE_012]["account"])
         self.assertEqual(keys[keys.index("members"):], ["members", "customFields", "anchors", "tree"])
+
+
+class MemberCustomFieldRecordTests(unittest.TestCase):
+    """Type 5 Member fields: value, rank, input trim, and stored-record rules."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.exports = generate_system_models()
+        cls.pluralbridge = _load_hyphen("gen-pluralbridge.py")
+
+    def _copy(self, name=EXAMPLE_001):
+        return copy.deepcopy(self.exports[name])
+
+    def _member_fields(self, export):
+        return [f for f in export["account"].get("customFields") or [] if f.get("customFieldTypeCode") == 5]
+
+    def _assert_export_rejected(self, export, needle):
+        with self.assertRaises(AssertionError) as caught:
+            system_models.validate_export(export, "probe")
+        self.assertIn(needle, str(caught.exception))
+
+    def test_fixture_member_fields_match_proposed_records(self):
+        for name, obj in self.exports.items():
+            example_id = obj["pluralBridgeExport"]["exampleId"]
+            expected = EXPECTED_MEMBER_FIELDS.get(example_id, [])
+            found = [
+                (f["fieldId"], f["objectId"], f["fieldName"], f["description"], f["rank"])
+                for f in self._member_fields(obj)
+            ]
+            with self.subTest(name=name):
+                self.assertEqual(found, expected)
+                for rec in self._member_fields(obj):
+                    self.assertEqual(list(rec), MEMBER_FIELD_KEY_ORDER)
+                    self.assertEqual(rec["objectType"], "member")
+
+    def test_duplicate_names_are_accepted(self):
+        obj = self._copy()
+        names = [f["fieldName"] for f in self._member_fields(obj)]
+        self.assertEqual(names.count("Member Role"), 2)
+        system_models.validate_export(obj, "duplicate-names")
+
+        spec = system_models.spec_001()
+        spec["custom_fields"].append(
+            system_models.member_field_rec("custom-field-005", "member-002", "Member Role", "Mate", 1))
+        other = system_models.assemble(spec)
+        system_models.validate_export(other, "duplicate-across-members")
+        self.assertEqual(
+            [f["fieldName"] for f in other["account"]["customFields"] if f.get("objectId") == "member-002"],
+            ["Member Role"],
+        )
+
+    def test_generation_trims_input_names(self):
+        rec = system_models.member_field_rec(
+            "custom-field-009", "member-001", "  Role  ", "Host", 1)
+        self.assertEqual(rec["fieldName"], "Role")
+        spec = system_models.spec_012()
+        spec["custom_fields"][0] = system_models.member_field_rec(
+            "custom-field-001", "member-001", "  Member Role  ", "Navigator", 1)
+        obj = system_models.assemble(spec)
+        self.assertEqual(obj["account"]["customFields"][0]["fieldName"], "Member Role")
+        system_models.validate_export(obj, "trimmed-input")
+
+    def test_accepted_stored_names_and_values(self):
+        accepted_names = ("A", "x" * 510, "Role 😀", "Role\u00a0Name")
+        for name in accepted_names:
+            with self.subTest(name=name):
+                self.assertIsNone(system_models.member_field_error(name, "ok"))
+        self.assertEqual(system_models._utf16_units("😀"), 2)
+        self.assertIsNotNone(system_models.member_field_error("😀" * 256, "ok"))
+        for value in (None, "", "Blue", "tab\there"):
+            with self.subTest(value=value):
+                self.assertIsNone(system_models.member_field_error("Role", value))
+
+        spec = system_models.spec_012()
+        spec["custom_fields"][0] = system_models.member_field_rec(
+            "custom-field-001", "member-001", "x" * 510, "tab\tvalue", 1)
+        obj = system_models.assemble(spec)
+        system_models.validate_export(obj, "long-name-tab-value")
+
+    def test_input_names_reject_tabs_and_line_breaks(self):
+        for name in ("\tRole", "Role\t", "  Role\tName  ", "Role\n", "  Role\r  ",
+                     "Role\u0085", "Role\u2028", "Role\u2029"):
+            with self.subTest(name=repr(name)):
+                with self.assertRaises(AssertionError):
+                    system_models.member_field_rec(
+                        "custom-field-009", "member-001", name, "Host", 1)
+
+    def test_stored_names_reject_invalid_forms(self):
+        cases = (
+            ("", "non-blank"),
+            ("   ", "trimmed"),
+            (" Role", "trimmed"),
+            ("Role ", "trimmed"),
+            ("x" * 511, "UTF-16"),
+            ("Ro\tle", "tab"),
+            ("Ro\nle", "line break"),
+            ("Ro\rle", "line break"),
+            ("Ro\u0085le", "line break"),
+            ("Ro\u2028le", "line break"),
+            ("Ro\u2029le", "line break"),
+        )
+        for name, needle in cases:
+            with self.subTest(name=repr(name)):
+                obj = self._copy()
+                obj["account"]["customFields"][1]["fieldName"] = name
+                self._assert_export_rejected(obj, needle)
+        obj = self._copy()
+        obj["account"]["customFields"][1]["fieldName"] = None
+        self._assert_export_rejected(obj, "fieldName must be a string")
+
+    def test_values_reject_non_strings_and_line_breaks(self):
+        for value in (1, True, ["Host"], {"text": "Host"}):
+            with self.subTest(value=value):
+                obj = self._copy()
+                obj["account"]["customFields"][1]["description"] = value
+                self._assert_export_rejected(obj, "null or a string")
+        for value in ("a\nb", "a\rb", "a\u0085b", "a\u2028b", "a\u2029b"):
+            with self.subTest(value=repr(value)):
+                obj = self._copy()
+                obj["account"]["customFields"][1]["description"] = value
+                self._assert_export_rejected(obj, "line break")
+
+    def test_rank_validation_allows_null_duplicates_and_gaps(self):
+        obj = self._copy()
+        fields = obj["account"]["customFields"]
+        member_fields = [fields[1], fields[2], fields[3]]
+        self.assertEqual({f["objectId"] for f in member_fields}, {"member-001"})
+        self.assertEqual({f["objectType"] for f in member_fields}, {"member"})
+        fields[1]["rank"] = None
+        fields[2]["rank"] = 4
+        fields[3]["rank"] = 4
+        ranks = [f["rank"] for f in member_fields]
+        self.assertEqual(ranks, [None, 4, 4])
+        self.assertEqual(ranks.count(4), 2)
+        self.assertNotIn(1, ranks)
+        system_models.validate_member_field_records(obj, "nullable-ranks")
+        system_models.validate_export(obj, "nullable-ranks")
+
+        for rank in (0, -1, 2147483648, "1", True, 1.5):
+            with self.subTest(rank=rank):
+                bad = self._copy()
+                bad["account"]["customFields"][1]["rank"] = rank
+                self._assert_export_rejected(bad, "rank must be null or an integer")
+
+    def test_assemble_requires_generated_ranks_one_through_n(self):
+        spec = system_models.spec_001()
+        spec["custom_fields"][1]["rank"] = 2
+        with self.assertRaises(AssertionError) as caught:
+            system_models.assemble(spec)
+        self.assertIn("generated ranks", str(caught.exception))
+
+        spec = system_models.spec_001()
+        spec["custom_fields"][2]["rank"] = None
+        with self.assertRaises(AssertionError):
+            system_models.assemble(spec)
+
+    def test_shape_rejects_unexpected_type_5_properties(self):
+        rec = system_models.member_field_rec(
+            "custom-field-009", "member-001", "Member Role", "Host", 1)
+        rec["fieldType"] = "text"
+        with self.assertRaises(AssertionError) as caught:
+            system_models._shape_custom_field(rec)
+        self.assertIn("unexpected type 5 properties", str(caught.exception))
+        self.assertIn("fieldType", str(caught.exception))
+
+        spec = system_models.spec_001()
+        spec["custom_fields"][1]["visibility"] = {"mode": "inherit"}
+        with self.assertRaises(AssertionError) as caught:
+            system_models.assemble(spec)
+        self.assertIn("unexpected type 5 properties", str(caught.exception))
+        self.assertIn("visibility", str(caught.exception))
+
+    def test_legacy_properties_and_missing_keys_are_rejected(self):
+        for key, value in (
+            ("fieldType", "text"),
+            ("supportsMarkdown", False),
+            ("visibility", {"mode": "inherit"}),
+            ("permissions", {"mode": "inherit"}),
+        ):
+            with self.subTest(key=key):
+                obj = self._copy()
+                obj["account"]["customFields"][1][key] = value
+                self._assert_export_rejected(obj, key)
+        for key in ("description", "rank"):
+            with self.subTest(missing=key):
+                obj = self._copy()
+                del obj["account"]["customFields"][1][key]
+                self._assert_export_rejected(obj, "missing")
+
+    def test_validation_ignores_key_order(self):
+        obj = self._copy()
+        rec = obj["account"]["customFields"][1]
+        obj["account"]["customFields"][1] = {key: rec[key] for key in reversed(list(rec))}
+        self.assertNotEqual(list(obj["account"]["customFields"][1]), MEMBER_FIELD_KEY_ORDER)
+        system_models.validate_member_field_records(obj, "reordered")
+        system_models.validate_export(obj, "reordered")
+
+    def test_feed_import_keeps_legacy_field_settings(self):
+        path = ROOT / "fixtures" / "model-feeds" / "pluralbridge" / "model-feed-multiple.json"
+        export = json.loads(path.read_text(encoding="utf-8"))
+        self.pluralbridge.check_import_export(export, "feed")
+        fields = export["account"]["customFields"]
+        self.assertTrue(fields)
+        for rec in fields:
+            self.assertNotIn("customFieldTypeCode", rec)
+            self.assertEqual(rec["visibility"], {"mode": "inherit"})
+            self.assertEqual(rec["permissions"], {"mode": "inherit"})
+        members_with_fields = [m for m in export["account"]["members"] if m.get("fieldIds")]
+        self.assertTrue(members_with_fields)
+
+    def test_member_field_generation_is_deterministic(self):
+        again = generate_system_models()
+        for name in (EXAMPLE_001, EXAMPLE_012):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    dump_system_model(self.exports[name]),
+                    dump_system_model(again[name]),
+                )
+                for rec in self._member_fields(self.exports[name]):
+                    self.assertEqual(list(rec), MEMBER_FIELD_KEY_ORDER)
 
 
 class SimplyPluralRegressionTests(unittest.TestCase):
