@@ -180,6 +180,92 @@ def _gap(model, line, message):
     return f"{model['path']}:{line}: {message}"
 
 
+def _feed_error(model, line, message):
+    return ImportRenderError(f"{model['path']}:{line}: {message}")
+
+
+def _owner_field_value(values, script_id, model, owner_label):
+    """Return the owner's stored value. None means the field was cited with no quotes."""
+    found = None
+    for cited_id, value, line in values or []:
+        if cited_id != script_id:
+            continue
+        if found is not None and found[0] != value:
+            raise _feed_error(
+                model, line,
+                f"{owner_label} field {script_id!r} value conflicts with line {found[1]}",
+            )
+        if found is None:
+            found = (value, line)
+    return None if found is None else found[0]
+
+
+def _owned_feed_field_id(script_id, object_type, object_id, owner_count):
+    """Keep the feed script id for a single owner. Split records use a deterministic suffix."""
+    if owner_count == 1:
+        return script_id
+    return f"{script_id}--{object_type}-{object_id}"
+
+
+def _shape_owned_feed_field(model, field_id, object_type, object_id, name, value, rank, line):
+    try:
+        rec = system_models.owned_field_rec(
+            field_id, object_type, object_id, name, value, rank)
+        return system_models._shape_custom_field(rec)
+    except AssertionError as exc:
+        raise _feed_error(model, line, str(exc)) from exc
+
+
+def _map_feed_relationship(model, rel, index, anchors_by_key, anchor_json_id):
+    """Map one feed label onto a canonical type 1 or type 2 row."""
+    source = anchors_by_key[rel["source_key"]]
+    source_type = source["kind"]
+    source_id = anchor_json_id[source["key"]]
+    label = rel["label"]
+    code = label.strip().lower()
+    relationship_id = f"relationship-{index:03d}"
+    myself = system_models.RELATIONSHIP_DEFINITIONS[1]
+    other = system_models.RELATIONSHIP_DEFINITIONS[2]
+    if rel["target_key"] is None:
+        if code in other:
+            raise _feed_error(
+                model, rel["line"],
+                f"type 2 relationship {label!r} requires a target",
+            )
+        if code not in myself:
+            raise _feed_error(
+                model, rel["line"],
+                f"unsupported relationship label {label!r}",
+            )
+        spec = system_models.myself_relationship_rec(
+            relationship_id, code, source_type, source_id)
+    else:
+        if code in myself:
+            raise _feed_error(
+                model, rel["line"],
+                f"type 1 relationship {label!r} requires a null target",
+            )
+        if code not in other:
+            raise _feed_error(
+                model, rel["line"],
+                f"unsupported relationship label {label!r}",
+            )
+        if code == "friend":
+            raise _feed_error(
+                model, rel["line"],
+                "Friend is available only between Members",
+            )
+        target = anchors_by_key[rel["target_key"]]
+        spec = system_models.other_relationship_rec(
+            relationship_id, code, source_type, source_id,
+            target["kind"], anchor_json_id[target["key"]],
+        )
+    try:
+        return system_models._shape_canonical_relationship(spec, index)
+    except AssertionError as exc:
+        raise _feed_error(model, rel["line"], str(exc)) from exc
+
+
 def render_import_model(model):
     """Map a target-independent feed model to one PluralBridge account document.
 
@@ -215,24 +301,12 @@ def render_import_model(model):
                     model, line,
                     f"Anchor {setting_name} {value!r} has no approved JSON field and was not serialized.",
                 ))
-        if anchor.get("field_values"):
-            gaps.append(_gap(
-                model, anchor["field_values"][0][2],
-                "Anchor field values have no PluralBridge field and were not serialized.",
-            ))
-
     for member in model["members"]:
         if member.get("archived") is not None or member.get("archived_reason"):
             gaps.append(_gap(
                 model, member.get("archived_line") or member["line"],
                 f"Member archive state for {member.get('name') or member.get('number')} "
                 "has no PluralBridge mapping in this proof of concept and was not serialized.",
-            ))
-        if member.get("field_values"):
-            gaps.append(_gap(
-                model, member["field_values"][0][2],
-                "Member field values have no PluralBridge mapping in this proof of concept "
-                "and were not serialized.",
             ))
         if member.get("buckets"):
             gaps.append(_gap(
@@ -295,34 +369,7 @@ def render_import_model(model):
         member["json_id"] = member_id
         member["display_name"] = display_name
 
-    field_json_id = {field["script_id"]: field["script_id"] for field in model["fields"]}
-    fields_by_name = {}
-    for field in model["fields"]:
-        fields_by_name.setdefault(field["label"], []).append(field)
-    for label, rows in fields_by_name.items():
-        if len(rows) > 1:
-            lines = ", ".join(f"{model['path']}:{row['line']}" for row in rows)
-            raise ImportRenderError(
-                f"custom field label {label!r} is defined more than once ({lines})"
-            )
-
-    relationship_field_ids = {}
-    for rel in model["relationships"]:
-        label = rel["label"]
-        if label in relationship_field_ids:
-            continue
-        existing = fields_by_name.get(label)
-        if existing:
-            relationship_field_ids[label] = existing[0]["script_id"]
-            continue
-        json_id = f"field-{label}"
-        suffix = 2
-        while json_id in used_ids or json_id in field_json_id:
-            json_id = f"field-{label}-{suffix}"
-            suffix += 1
-        relationship_field_ids[label] = json_id
-        field_json_id[json_id] = json_id
-        used_ids.add(json_id)
+    fields_by_id = {field["script_id"]: field for field in model["fields"]}
 
     shared_members = []
     for member in model["members"]:
@@ -338,7 +385,6 @@ def render_import_model(model):
             member_rec["config"] = member["avatar_config"]
         shared_members.append(system_models._shape_member(
             member_rec,
-            member["field_refs"],
             member["note_refs"],
             fronting,
         ))
@@ -353,18 +399,62 @@ def render_import_model(model):
         system_models._ensure_inherit_settings(shaped)
         shaped_notes.append(shaped)
 
+    owners_by_field = {script_id: [] for script_id in fields_by_id}
+    for member in model["members"]:
+        for script_id in member["field_refs"]:
+            owners_by_field[script_id].append(("member", member["json_id"], member))
+    for anchor in model["anchors"]:
+        object_id = anchor_json_id[anchor["key"]]
+        for script_id in anchor["field_refs"]:
+            owners_by_field[script_id].append((anchor["kind"], object_id, anchor))
+
+    reserved_ids = set(used_ids)
+    reserved_ids.update(note["script_id"] for note in model["notes"])
+    reserved_ids.update(fields_by_id)
+    reserved_ids.update(
+        f"relationship-{index:03d}" for index, _rel in enumerate(model["relationships"], 1)
+    )
+
     shaped_fields = []
+    generated_field_ids = set()
+
+    def emit_owner_fields(object_type, object_id, owner, owner_label):
+        for rank, script_id in enumerate(owner["field_refs"], 1):
+            field = fields_by_id[script_id]
+            field_id = _owned_feed_field_id(
+                script_id, object_type, object_id, len(owners_by_field[script_id]))
+            collides = field_id in generated_field_ids or (
+                field_id != script_id and field_id in reserved_ids
+            )
+            if collides:
+                raise _feed_error(
+                    model, field["line"],
+                    f"custom field id {field_id!r} collides with another id",
+                )
+            generated_field_ids.add(field_id)
+            value = _owner_field_value(
+                owner.get("field_values"), script_id, model, owner_label)
+            shaped_fields.append(_shape_owned_feed_field(
+                model, field_id, object_type, object_id,
+                field["label"], value, rank, field["line"],
+            ))
+
     for field in model["fields"]:
-        shaped_fields.append(system_models._shape_custom_field(
-            {"fieldId": field["script_id"], "fieldName": field["label"]}
-        ))
-    for rel in model["relationships"]:
-        json_id = relationship_field_ids[rel["label"]]
-        if any(field["fieldId"] == json_id for field in shaped_fields):
-            continue
-        shaped_fields.append(system_models._shape_custom_field(
-            {"fieldId": json_id, "fieldName": rel["label"]}
-        ))
+        if not owners_by_field[field["script_id"]]:
+            gaps.append(_gap(
+                model, field["line"],
+                f"Custom field {field['script_id']!r} has no owner and was not serialized.",
+            ))
+    for member in model["members"]:
+        emit_owner_fields(
+            "member", member["json_id"], member,
+            f"Member {member.get('name') or member.get('number')}",
+        )
+    for anchor in model["anchors"]:
+        emit_owner_fields(
+            anchor["kind"], anchor_json_id[anchor["key"]], anchor,
+            f"{anchor['kind']} {anchor['name']}",
+        )
 
     shaped_anchors = []
     for anchor in model["anchors"]:
@@ -375,7 +465,6 @@ def render_import_model(model):
             rec["config"] = anchor["avatar_config"]
         shaped_anchors.append(system_models._shape_anchor(
             rec, kind,
-            field_ids=anchor["field_refs"] or None,
             note_ids=anchor.get("note_refs") or None,
         ))
 
@@ -403,17 +492,11 @@ def render_import_model(model):
             "children": [tree_node(child) for child in children.get(key, [])],
         }
 
-    relationships = []
-    for index, rel in enumerate(model["relationships"], 1):
-        target = None if rel["target_key"] is None else anchor_json_id[rel["target_key"]]
-        relationships.append(system_models._shape_relationship(
-            {
-                "sourceAnchorId": anchor_json_id[rel["source_key"]],
-                "fieldId": relationship_field_ids[rel["label"]],
-                "targetAnchorId": target,
-            },
-            index,
-        ))
+    anchors_by_key = {anchor["key"]: anchor for anchor in model["anchors"]}
+    relationships = [
+        _map_feed_relationship(model, rel, index, anchors_by_key, anchor_json_id)
+        for index, rel in enumerate(model["relationships"], 1)
+    ]
 
     stem = model["stem"]
     account_obj = {
@@ -490,6 +573,8 @@ def check_import_export(export, name="import"):
     Does not call validate_topology: that function only accepts the twelve
     canonical exampleId values. Feed imports omit username; the twelve-example
     schema check still requires it, so that check sees a copy.
+    Does not call validate_member_note_ownership: a feed import may still
+    record noteIds on the Place, System, or Group that cited the note.
     validate_references requires each anchor noteIds entry to name an
     account note. An anchor with no notes omits noteIds.
     """
@@ -503,6 +588,9 @@ def check_import_export(export, name="import"):
     system_models.validate_schema(schema_export, name)
     system_models.validate_unique_memberships(export, name)
     system_models.validate_references(export, name)
+    system_models.validate_custom_field_ownership(export, name)
+    system_models.validate_owned_field_records(export, name)
+    system_models.validate_canonical_relationships(export, name)
     for key in ("permissions", "visibility"):
         setting = account.get(key)
         if not isinstance(setting, dict) or "mode" not in setting:

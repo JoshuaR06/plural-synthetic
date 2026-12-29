@@ -25,7 +25,7 @@ Identifiers and references are scoped to the single account in the document.
 | `accountId` | `account.accountId` | Not referenced by other records in this JSON. |
 | `memberId` | `account.members[].memberId` | Tree member occurrences, `account.frontHistory[].memberIds`, and `objectId` on type 5 custom fields. |
 | `noteId` | `account.notes[].noteId` | Member `noteIds`. Canonical validation rejects anchor `noteIds`. |
-| `fieldId` | `account.customFields[].fieldId` | Feed-import field references. Canonical relationship rows do not use `fieldId`. |
+| `fieldId` | `account.customFields[].fieldId` | Owned type 5 and type 6 field identity. Canonical relationship rows do not use `fieldId`. |
 | `anchorId` | `account.anchors[].anchorId` | Tree nodes, canonical relationship endpoints whose object type is `system`, `group`, or `place`, and `objectId` on type 6 custom fields. |
 | `relationshipId` | `account.relationships[].relationshipId` | Not referenced by other records. |
 | `frontHistoryId` | `account.frontHistory[].frontHistoryId` | Not referenced by other records. |
@@ -33,7 +33,7 @@ Identifiers and references are scoped to the single account in the document.
 Shared member payload is stored once in `account.members[]`. A tree occurrence references that member and carries occurrence-specific settings.
 
 - `noteIds` on a shared member associates that member with account notes. There is no `memberNotes` collection. `validate_export` rejects `noteIds` on a System, Place, or Group anchor, so those lists are invalid for the twelve canonical exports. An empty member list is kept. An empty anchor list is omitted. A feed import may still record `noteIds` on the anchor that cited the note; that path checks references and does not call `validate_export`.
-- An ordinary custom field identifies its single owner with `objectId` and `objectType`. Canonical members, anchors, tree nodes, and occurrences do not carry `fieldIds`. Feed imports still write `fieldIds` on members and anchors; that path checks references and does not call `validate_export`.
+- An ordinary custom field identifies its single owner with `objectId` and `objectType`. Canonical members, anchors, tree nodes, and occurrences do not carry `fieldIds`. Feed imports use the same owned-field records and do not write `fieldIds`. That path still does not call `validate_export`, because feed imports omit `username`, skip twelve-example topology, and may keep anchor `noteIds`.
 - A canonical relationship row references a global type 1 or type 2 definition through `customFieldTypeCode` and `relationshipTypeCode`.
 - Global relationship definitions are not account-owned custom fields.
 
@@ -136,7 +136,7 @@ One shared record per member. Member-wide payload applies wherever that member a
 | `displayName` | string | Member display name. | Present on every member. |
 | `fronting` | boolean | Current fronting state across every occurrence of this member, independent of focused anchor. | Present on every member. |
 | `isArchived` | boolean | Member archive flag. This is Member archival; it is not stored as a type 1 relationship row. Independent of an anchor’s archive state. | Present on every member. True on Example 008 members 003 and 004. |
-| `fieldIds` | array of string | Feed-import references to custom fields. Invalid in canonical exports. | Absent from the twelve examples. Present on every feed-import member. |
+| `fieldIds` | array of string | Obsolete member field references. Invalid in canonical exports and feed imports. | Absent. |
 | `noteIds` | array of string | References to notes associated with this member. | Present on every member. Empty when no notes are associated. |
 | `color` | string | Member color. Observed form: hexadecimal `#rrggbb`. | Present in 001–011; omitted in 012. |
 | `description` | string | Member description. | Present in 001–011; omitted in 012. |
@@ -242,7 +242,7 @@ PluralBridge defines seven custom-field type codes: 1 Relationship (Myself), 2 R
 - A member that appears under several anchors owns one record per field.
 - Every canonical custom field names an owner. Relationship rows do not reference account custom fields.
 
-`validate_custom_field_ownership`, called by `validate_export`, enforces these rules. Feed imports do not use it and keep `fieldIds`.
+`validate_custom_field_ownership`, called by `validate_export` and by feed `check_import_export`, enforces these rules. Feed imports do not invent owners for unused definitions.
 
 | Example | Owned fields |
 | --- | --- |
@@ -267,7 +267,7 @@ Type 5 records follow PluralBridge member custom fields. Type 6 uses that same e
 
 **Synthetic generation.** Generated fixtures assign each owner’s fields deterministic ranks 1..n in spec order. Rank is scoped to the owner pair `(objectType, objectId)`. Those positive ranks are a generation choice. A valid stored record may still have a null rank.
 
-**Legacy properties.** Type 5 and type 6 records omit `fieldType`, `supportsMarkdown`, `visibility`, and `permissions`. Feed imports still write the legacy feed shape, including `fieldIds` and inherit settings; `validate_references` continues to require those settings on every field that is not type 5 or type 6.
+**Legacy properties.** Type 5 and type 6 records omit `fieldType`, `supportsMarkdown`, `visibility`, and `permissions`. Feed imports write the same owned-field shape. `validate_references` rejects `fieldIds` and any custom field that is not type 5 or type 6.
 
 Generation emits owned-field keys in the order shown above. `validate_owned_field_records` checks the required keys independently of their order.
 
@@ -329,7 +329,7 @@ Place example:
 | `name` | string | User-visible anchor name. | Present on every anchor. |
 | `color` | string | Anchor color. Observed form: hexadecimal color. | Present in 001–011; omitted in 012. |
 | `description` | string | Anchor description. | Present in 001–011; omitted in 012. |
-| `fieldIds` | array of string | Feed-import references to custom fields. Invalid in canonical exports. | Absent from the twelve examples. A feed import may write it on the anchor that cited the field. |
+| `fieldIds` | array of string | Obsolete anchor field references. Invalid in canonical exports and feed imports. | Absent. |
 | `noteIds` | array of string | Anchor note list. Invalid on the twelve canonical exports: `validate_export` rejects it. | Omitted when empty. A feed import may still write it on the anchor that cited the note. |
 | `isArchived` | boolean | Archive flag for this anchor. Independent of the type 1 `archived` row and other records’ archive flags. | Present on both Systems and both Groups in Example 008. |
 | `status` | string | System lifecycle state. Observed values: `active`, `archived`. | Present on Example 008 Systems only. |
@@ -525,7 +525,7 @@ Relationship rules:
 - Relationship rows do not express tree containment.
 - No `root` or `child` relationship rows are emitted.
 - Empty relationship collections are omitted.
-- Feed imports keep `sourceAnchorId`, `fieldId`, and `targetAnchorId`.
+- Feed imports use the same canonical type 1 and type 2 rows. Obsolete relationship keys `sourceAnchorId`, relationship `fieldId`, and `targetAnchorId` are rejected. Owned custom-field records still use `fieldId`. Anchor `noteIds` remain a feed-specific limitation and are not migrated in this stage.
 
 Approved example results:
 

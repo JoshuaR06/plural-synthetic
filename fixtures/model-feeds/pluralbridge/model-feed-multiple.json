@@ -24,10 +24,6 @@
         "memberId": "member-001",
         "displayName": "Popeye",
         "isArchived": false,
-        "fieldIds": [
-          "id1",
-          "id3"
-        ],
         "noteIds": [],
         "fronting": true
       },
@@ -35,7 +31,6 @@
         "memberId": "member-002",
         "displayName": "Gilligan",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -43,7 +38,6 @@
         "memberId": "member-anchor4-L28-1",
         "displayName": "anchor4:L28:1",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -51,7 +45,6 @@
         "memberId": "member-anchor4-L28-2",
         "displayName": "anchor4:L28:2",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -59,7 +52,6 @@
         "memberId": "member-anchor4-L28-3",
         "displayName": "anchor4:L28:3",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -67,7 +59,6 @@
         "memberId": "member-anchor4-L28-4",
         "displayName": "anchor4:L28:4",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -75,7 +66,6 @@
         "memberId": "member-anchor4-L28-5",
         "displayName": "anchor4:L28:5",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -83,7 +73,6 @@
         "memberId": "member-anchor4-L28-6",
         "displayName": "anchor4:L28:6",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -91,7 +80,6 @@
         "memberId": "member-anchor4-L28-7",
         "displayName": "anchor4:L28:7",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -99,7 +87,6 @@
         "memberId": "member-anchor4-L28-8",
         "displayName": "anchor4:L28:8",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -107,7 +94,6 @@
         "memberId": "member-anchor4-L28-9",
         "displayName": "anchor4:L28:9",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -115,7 +101,6 @@
         "memberId": "member-anchor4-L28-10",
         "displayName": "anchor4:L28:10",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -123,7 +108,6 @@
         "memberId": "member-anchor4-L28-11",
         "displayName": "anchor4:L28:11",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -131,7 +115,6 @@
         "memberId": "member-anchor4-L28-12",
         "displayName": "anchor4:L28:12",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -139,7 +122,6 @@
         "memberId": "member-anchor4-L28-13",
         "displayName": "anchor4:L28:13",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -147,7 +129,6 @@
         "memberId": "member-anchor4-L28-14",
         "displayName": "anchor4:L28:14",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -155,7 +136,6 @@
         "memberId": "member-anchor4-L28-15",
         "displayName": "anchor4:L28:15",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -163,7 +143,6 @@
         "memberId": "member-anchor4-L28-16",
         "displayName": "anchor4:L28:16",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -171,7 +150,6 @@
         "memberId": "member-anchor4-L28-17",
         "displayName": "anchor4:L28:17",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -179,7 +157,6 @@
         "memberId": "member-anchor4-L28-18",
         "displayName": "anchor4:L28:18",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -187,7 +164,6 @@
         "memberId": "member-anchor4-L28-19",
         "displayName": "anchor4:L28:19",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -195,7 +171,6 @@
         "memberId": "member-anchor4-L28-20",
         "displayName": "anchor4:L28:20",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -203,7 +178,6 @@
         "memberId": "member-anchor4-L28-21",
         "displayName": "anchor4:L28:21",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -211,7 +185,6 @@
         "memberId": "member-anchor4-L28-22",
         "displayName": "anchor4:L28:22",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -219,7 +192,6 @@
         "memberId": "member-anchor4-L28-23",
         "displayName": "anchor4:L28:23",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -227,7 +199,6 @@
         "memberId": "member-anchor4-L28-24",
         "displayName": "anchor4:L28:24",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -235,7 +206,6 @@
         "memberId": "member-anchor4-L28-25",
         "displayName": "anchor4:L28:25",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -243,7 +213,6 @@
         "memberId": "member-anchor4-L28-26",
         "displayName": "anchor4:L28:26",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -251,7 +220,6 @@
         "memberId": "member-anchor4-L28-27",
         "displayName": "anchor4:L28:27",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -259,7 +227,6 @@
         "memberId": "member-anchor4-L28-28",
         "displayName": "anchor4:L28:28",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -267,7 +234,6 @@
         "memberId": "member-anchor4-L28-29",
         "displayName": "anchor4:L28:29",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -275,7 +241,6 @@
         "memberId": "member-anchor4-L28-30",
         "displayName": "anchor4:L28:30",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -283,7 +248,6 @@
         "memberId": "member-anchor4-L28-31",
         "displayName": "anchor4:L28:31",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -291,7 +255,6 @@
         "memberId": "member-anchor4-L28-32",
         "displayName": "anchor4:L28:32",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -299,7 +262,6 @@
         "memberId": "member-anchor4-L28-33",
         "displayName": "anchor4:L28:33",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -307,7 +269,6 @@
         "memberId": "member-anchor4-L28-34",
         "displayName": "anchor4:L28:34",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -315,7 +276,6 @@
         "memberId": "member-anchor4-L28-35",
         "displayName": "anchor4:L28:35",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -323,7 +283,6 @@
         "memberId": "member-anchor4-L28-36",
         "displayName": "anchor4:L28:36",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -331,7 +290,6 @@
         "memberId": "member-anchor4-L28-37",
         "displayName": "anchor4:L28:37",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -339,7 +297,6 @@
         "memberId": "member-anchor4-L28-38",
         "displayName": "anchor4:L28:38",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -347,7 +304,6 @@
         "memberId": "member-anchor4-L28-39",
         "displayName": "anchor4:L28:39",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -355,7 +311,6 @@
         "memberId": "member-anchor4-L28-40",
         "displayName": "anchor4:L28:40",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -363,7 +318,6 @@
         "memberId": "member-anchor4-L28-41",
         "displayName": "anchor4:L28:41",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -371,7 +325,6 @@
         "memberId": "member-anchor4-L28-42",
         "displayName": "anchor4:L28:42",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -379,7 +332,6 @@
         "memberId": "member-anchor4-L28-43",
         "displayName": "anchor4:L28:43",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -387,7 +339,6 @@
         "memberId": "member-anchor4-L28-44",
         "displayName": "anchor4:L28:44",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -395,7 +346,6 @@
         "memberId": "member-anchor4-L28-45",
         "displayName": "anchor4:L28:45",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -403,7 +353,6 @@
         "memberId": "member-anchor4-L28-46",
         "displayName": "anchor4:L28:46",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -411,7 +360,6 @@
         "memberId": "member-anchor4-L28-47",
         "displayName": "anchor4:L28:47",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -419,7 +367,6 @@
         "memberId": "member-anchor4-L28-48",
         "displayName": "anchor4:L28:48",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -427,7 +374,6 @@
         "memberId": "member-anchor4-L28-49",
         "displayName": "anchor4:L28:49",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -435,7 +381,6 @@
         "memberId": "member-anchor4-L28-50",
         "displayName": "anchor4:L28:50",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -443,7 +388,6 @@
         "memberId": "member-003",
         "displayName": "Henry",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -451,7 +395,6 @@
         "memberId": "member-004",
         "displayName": "Mickey",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [
           "id3"
         ],
@@ -461,7 +404,6 @@
         "memberId": "member-005",
         "displayName": "Minnie",
         "isArchived": false,
-        "fieldIds": [],
         "noteIds": [
           "id1"
         ],
@@ -503,43 +445,30 @@
     "customFields": [
       {
         "fieldId": "id1",
+        "customFieldTypeCode": 5,
+        "description": null,
         "fieldName": "title",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
-      },
-      {
-        "fieldId": "id2",
-        "fieldName": "auditorium",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "objectId": "member-001",
+        "objectType": "member",
+        "rank": 1
       },
       {
         "fieldId": "id3",
+        "customFieldTypeCode": 5,
+        "description": null,
         "fieldName": "author",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "objectId": "member-001",
+        "objectType": "member",
+        "rank": 2
       },
       {
-        "fieldId": "field-related",
-        "fieldName": "related",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "fieldId": "id2",
+        "customFieldTypeCode": 6,
+        "description": null,
+        "fieldName": "auditorium",
+        "objectId": "anchor4",
+        "objectType": "group",
+        "rank": 1
       }
     ],
     "anchors": [
@@ -557,9 +486,6 @@
         "anchorId": "anchor4",
         "objectType": "group",
         "name": "Theatre",
-        "fieldIds": [
-          "id2"
-        ],
         "noteIds": [
           "id2"
         ]
@@ -1112,15 +1038,33 @@
     "relationships": [
       {
         "relationshipId": "relationship-001",
-        "sourceAnchorId": "anchor1",
-        "fieldId": "field-related",
-        "targetAnchorId": "anchor2"
+        "customFieldTypeCode": 2,
+        "relationshipTypeCode": "related",
+        "sourceObjectType": "system",
+        "sourceObjectId": "anchor1",
+        "targetObjectType": "system",
+        "targetObjectId": "anchor2",
+        "visibility": {
+          "mode": "inherit"
+        },
+        "permissions": {
+          "mode": "inherit"
+        }
       },
       {
         "relationshipId": "relationship-002",
-        "sourceAnchorId": "anchor2",
-        "fieldId": "field-related",
-        "targetAnchorId": "anchor1"
+        "customFieldTypeCode": 2,
+        "relationshipTypeCode": "related",
+        "sourceObjectType": "system",
+        "sourceObjectId": "anchor2",
+        "targetObjectType": "system",
+        "targetObjectId": "anchor1",
+        "visibility": {
+          "mode": "inherit"
+        },
+        "permissions": {
+          "mode": "inherit"
+        }
       }
     ]
   },

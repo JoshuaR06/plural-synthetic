@@ -603,8 +603,8 @@ def _owned_fields(export):
 def _relationship_baseline(rows):
     captured = []
     for rec in rows:
-        target = rec.get("targetObjectId", rec.get("targetAnchorId"))
-        source = rec.get("sourceObjectId", rec.get("sourceAnchorId"))
+        target = rec.get("targetObjectId")
+        source = rec.get("sourceObjectId")
         meaning = rec.get("relationshipTypeCode")
         direction = "Myself" if target is None else "directed"
         captured.append((rec["relationshipId"], meaning, source, target, direction))
@@ -1063,18 +1063,21 @@ class MemberCustomFieldRecordTests(unittest.TestCase):
         system_models.validate_owned_field_records(obj, "reordered")
         system_models.validate_export(obj, "reordered")
 
-    def test_feed_import_keeps_legacy_field_settings(self):
+    def test_feed_import_uses_owned_field_records(self):
         path = ROOT / "fixtures" / "model-feeds" / "pluralbridge" / "model-feed-multiple.json"
         export = json.loads(path.read_text(encoding="utf-8"))
         self.pluralbridge.check_import_export(export, "feed")
         fields = export["account"]["customFields"]
         self.assertTrue(fields)
         for rec in fields:
-            self.assertNotIn("customFieldTypeCode", rec)
-            self.assertEqual(rec["visibility"], {"mode": "inherit"})
-            self.assertEqual(rec["permissions"], {"mode": "inherit"})
-        members_with_fields = [m for m in export["account"]["members"] if m.get("fieldIds")]
-        self.assertTrue(members_with_fields)
+            self.assertIn(rec["customFieldTypeCode"], (5, 6))
+            self.assertEqual(list(rec), OWNED_FIELD_KEY_ORDER)
+            self.assertNotIn("visibility", rec)
+            self.assertNotIn("permissions", rec)
+        for member in export["account"]["members"]:
+            self.assertNotIn("fieldIds", member)
+        for anchor in export["account"]["anchors"]:
+            self.assertNotIn("fieldIds", anchor)
 
     def test_member_field_generation_is_deterministic(self):
         again = generate_system_models()
@@ -1538,19 +1541,20 @@ class RelationshipRecordTests(unittest.TestCase):
         system_models.validate_canonical_relationships(obj, "reordered")
         system_models.validate_export(obj, "reordered")
 
-    def test_feed_import_keeps_legacy_relationship_shape(self):
+    def test_feed_import_uses_canonical_relationship_shape(self):
         path = ROOT / "fixtures" / "model-feeds" / "pluralbridge" / "model-feed-multiple.json"
         export = json.loads(path.read_text(encoding="utf-8"))
         system_models.validate_references(export, "feed")
+        system_models.validate_canonical_relationships(export, "feed")
         rows = export["account"]["relationships"]
         self.assertTrue(rows)
         for rec in rows:
-            self.assertEqual(
-                list(rec),
-                ["relationshipId", "sourceAnchorId", "fieldId", "targetAnchorId"],
-            )
-            self.assertNotIn("relationshipTypeCode", rec)
-            self.assertNotIn("sourceObjectId", rec)
+            self.assertEqual(list(rec), RELATIONSHIP_KEY_ORDER)
+            self.assertNotIn("sourceAnchorId", rec)
+            self.assertNotIn("fieldId", rec)
+            self.assertNotIn("targetAnchorId", rec)
+            self.assertEqual(rec["visibility"], {"mode": "inherit"})
+            self.assertEqual(rec["permissions"], {"mode": "inherit"})
 
     def test_relationship_generation_is_deterministic(self):
         again = generate_system_models()

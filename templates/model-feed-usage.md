@@ -68,7 +68,7 @@ CustomFronts
 
 Visibility values are `only you`, `trusted friends`, `all friends`, `selected people`, and `inherit`. The token `self` is kept as written. It is not the vocabulary’s `only you`, and the run prints a notice rather than renaming it. The vocabulary list is [`docs/visibility-permissions-roles.txt`](../docs/visibility-permissions-roles.txt).
 
-`field:` and `note:` refer to account-level definitions. `field:` on an anchor, not inside a member, is that anchor’s `fieldIds`. `note:` on a Place, System, or Group is that anchor’s `noteIds`. `note:` inside a member block is that member’s `noteIds`. The two lists are separate. The same note may appear in both. A repeated script id on one anchor or member is stored once, in first-seen order. The Notes block may follow the anchor or member that cites it. An undefined note id is an error at the reference line. An anchor note is not copied onto the members placed inside that anchor.
+`field:` and `note:` refer to account-level definitions. `field:` on a member becomes a type 5 owned field. `field:` on a Place, System, or Group becomes a type 6 owned field. The quoted text on `field: id1 'Sailor'` is stored in `description`. A citation with no quotes stores `null`. An empty quoted value stores `""`. Ranks are `1..n` per owner in first-seen citation order. A field cited by more than one owner becomes one owned record per owner. Feed definitions are identified by script id, so two fields may share a `fieldName`. An unused definition is omitted and reported as a gap. Members and anchors do not carry `fieldIds`. `note:` on a Place, System, or Group is that anchor’s `noteIds`. That anchor note list is a feed-specific limitation; the twelve canonical examples do not use it. `note:` inside a member block is that member’s `noteIds`. The two lists are separate. The same note may appear in both. A repeated script id on one anchor or member is stored once, in first-seen order. The Notes block may follow the anchor or member that cites it. An undefined note id is an error at the reference line. An anchor note is not copied onto the members placed inside that anchor.
 
 ```text
 Notes
@@ -111,12 +111,12 @@ Inside an anchor body:
 
 ```text
 related->Main House:anchor2
-related->
+evolving->
 ```
 
-The word before `->` is a label. PluralBridge stores it as an account custom field and points the relationship row at that field. It is not added to the source anchor’s `fieldIds`. The source is the enclosing anchor. The target is the named anchor. An empty target is JSON `null`, and each such declaration stays its own row. A label that matches an existing field’s `fieldName` reuses that field. Relationships do not move anchors in the tree.
+The word before `->` is a label. PluralBridge maps it onto a global type 1 or type 2 definition after trimming and lowercasing. Type 2 labels `friend`, `sibling`, `associated`, and `related` require a target. Type 1 labels `evolving`, `unknown`, and `archived` require an empty target. Any other label is rejected. A type 2 row without a target is rejected. `friend` is Member-only, so a feed relationship declared on an anchor cannot use it. The source is the enclosing anchor. The target is the named anchor. Relationship labels are not custom fields. A declared field whose name is `related` stays an ordinary owned field when cited as such. Relationships do not move anchors in the tree.
 
-The empty-target form is accepted. It is the `label->target` form with the target omitted. The current templates use targets.
+The empty-target form is accepted only for type 1 labels. The current templates use type 2 targets.
 
 ## PluralBridge defaults
 
@@ -130,7 +130,8 @@ The feed supplies account name and email. It does not supply a username or a clo
 | `username` | Omitted. It is not derived from the display name. |
 | `status` | `Active` (not an authorization claim) |
 | `audit.createdAt` and `updatedAt` | `2026-01-01T00:00:00Z` |
-| Declared anchor, note, and field script ids | Copied into JSON ids |
+| Declared anchor and note script ids | Copied into JSON ids. These identifiers do not depend on custom-field ownership. |
+| Declared field script ids | Copied into `fieldId` when that field has exactly one owner. A field cited by several owners uses `{scriptId}--{objectType}-{objectId}` for each owned record. |
 | Anchor with no script id | `system-001`, `group-001`, or `place-001`, counted per type |
 | Named member id | `member-001` in first-seen order |
 | Range member id and display name | `member-<anchorId>-L<line>-<n>` and `<anchorId>:L<line>:<n>` |
@@ -150,7 +151,7 @@ Account name, email, permission, and visibility are serialized in PluralBridge. 
 
 Anchor-level permission and visibility still have no JSON field. A feed that sets them is reported as a gap and those values are not serialized. The templates in this directory do not set them.
 
-PluralBridge reports buckets, friends, custom fronts, archive state, member descriptions, and field values as gaps instead of inventing JSON for them. Simply Plural, PluralPort, and PluralKit each apply their own mapping. Those results are in the template guides and in:
+PluralBridge serializes field values on owned type 5 and type 6 records. It still reports buckets, friends, custom fronts, archive state, and member descriptions as gaps instead of inventing JSON for them. Simply Plural, PluralPort, and PluralKit each apply their own mapping. Those results are in the template guides and in:
 
 - [`docs/simplyplural/simplyplural-source-analysis.md`](../docs/simplyplural/simplyplural-source-analysis.md), section 11
 - [`docs/pluralport/pluralport-feed-mapping.md`](../docs/pluralport/pluralport-feed-mapping.md)

@@ -176,25 +176,38 @@ class FeedTemplateRegressionTests(unittest.TestCase):
 
         anchors = {anchor["name"]: anchor for anchor in account["anchors"]}
         self.assertEqual(anchors["Theatre"]["noteIds"], ["id2"])
-        self.assertEqual(anchors["Theatre"]["fieldIds"], ["id2"])
+        self.assertNotIn("fieldIds", anchors["Theatre"])
         self.assertEqual(anchors["Theatre"]["anchorId"], "anchor4")
         members = {member["displayName"]: member for member in account["members"]}
         self.assertEqual(len(account["members"]), 55)
         self.assertEqual(members["Mickey"]["noteIds"], ["id3"])
         self.assertEqual(members["Minnie"]["noteIds"], ["id1"])
-        self.assertEqual(members["Popeye"]["fieldIds"], ["id1", "id3"])
+        self.assertNotIn("fieldIds", members["Popeye"])
         self.assertTrue(members["Popeye"]["fronting"])
         self.assertFalse(members["Gilligan"]["fronting"])
         for member in account["members"]:
             self.assertNotIn("id2", member["noteIds"])
+            self.assertNotIn("fieldIds", member)
         notes = {note["noteId"]: note["body"] for note in account["notes"]}
         self.assertEqual(notes, _quoted_bodies(template, "Note"))
-        fields = {field["fieldId"]: field["fieldName"] for field in account["customFields"]}
-        self.assertEqual(fields["id1"], "title")
-        self.assertEqual(fields["id2"], "auditorium")
-        self.assertEqual(fields["id3"], "author")
-        pairs = {(row["sourceAnchorId"], row["targetAnchorId"]) for row in account["relationships"]}
-        self.assertEqual(pairs, {("anchor1", "anchor2"), ("anchor2", "anchor1")})
+        fields = {field["fieldId"]: field for field in account["customFields"]}
+        self.assertEqual(fields["id1"]["fieldName"], "title")
+        self.assertEqual(fields["id1"]["customFieldTypeCode"], 5)
+        self.assertEqual(fields["id1"]["objectId"], members["Popeye"]["memberId"])
+        self.assertEqual(fields["id1"]["rank"], 1)
+        self.assertIsNone(fields["id1"]["description"])
+        self.assertEqual(fields["id3"]["fieldName"], "author")
+        self.assertEqual(fields["id3"]["rank"], 2)
+        self.assertEqual(fields["id2"]["fieldName"], "auditorium")
+        self.assertEqual(fields["id2"]["customFieldTypeCode"], 6)
+        self.assertEqual(fields["id2"]["objectType"], "group")
+        self.assertEqual(fields["id2"]["objectId"], "anchor4")
+        self.assertNotIn("field-related", fields)
+        pairs = {
+            (row["sourceObjectId"], row["targetObjectId"], row["relationshipTypeCode"])
+            for row in account["relationships"]
+        }
+        self.assertEqual(pairs, {("anchor1", "anchor2", "related"), ("anchor2", "anchor1", "related")})
         tree = {node["anchorId"]: node for node in _walk(account["tree"])}
         self.assertEqual([node["anchorId"] for node in account["tree"]], ["place-001"])
         self.assertEqual([child["anchorId"] for child in tree["place-001"]["children"]], ["anchor1", "anchor2"])
@@ -210,13 +223,17 @@ class FeedTemplateRegressionTests(unittest.TestCase):
         field_ids = set(fields)
         anchor_ids = {anchor["anchorId"] for anchor in account["anchors"]}
         for anchor in account["anchors"]:
+            self.assertNotIn("fieldIds", anchor)
             for note_id in anchor.get("noteIds") or []:
                 self.assertIn(note_id, note_ids)
-            for field_id in anchor.get("fieldIds") or []:
-                self.assertIn(field_id, field_ids)
         for row in account["relationships"]:
-            self.assertIn(row["sourceAnchorId"], anchor_ids)
-            self.assertIn(row["targetAnchorId"], anchor_ids)
+            self.assertIn(row["sourceObjectId"], anchor_ids)
+            self.assertIn(row["targetObjectId"], anchor_ids)
+            self.assertEqual(row["visibility"], {"mode": "inherit"})
+            self.assertEqual(row["permissions"], {"mode": "inherit"})
+            self.assertNotIn("sourceAnchorId", row)
+            self.assertNotIn("fieldId", row)
+            self.assertNotIn("targetAnchorId", row)
         self.assertIn("visibility 'self' is kept as written", result["stderr"])
         self.assertNotIn("gap:", result["stderr"])
         self.assertFalse(result["png_dir"].exists())
@@ -389,6 +406,699 @@ class FeedTemplateRegressionTests(unittest.TestCase):
         self.assertIn("Note:id1", template)
 
 
+# Captured from the Stage 4 PluralBridge feed fixtures before the Stage 5
+# owned-field and canonical-relationship migration. These facts are independent
+# of fieldIds, sourceAnchorId, and synthesized relationship-label fields.
+FEED_MULTIPLE_BASELINE = {
+    "accountId": "account-001",
+    "displayName": "example-pb-model-multiple",
+    "email": "example-pb-model-multiple@thepluralbridge.org",
+    "visibility": {"mode": "explicit", "value": "self"},
+    "permissions": {"mode": "explicit", "value": ["read"]},
+    "member_count": 55,
+    "named_members": [
+        ("member-001", "Popeye", True, False, [], ["id1", "id3"]),
+        ("member-002", "Gilligan", False, False, [], []),
+        ("member-003", "Henry", False, False, [], []),
+        ("member-004", "Mickey", False, False, ["id3"], []),
+        ("member-005", "Minnie", False, False, ["id1"], []),
+    ],
+    "anchors": [
+        ("place-001", "place", "Central Hub", [], []),
+        ("anchor1", "system", "The Harbor", [], []),
+        ("anchor4", "group", "Theatre", ["id2"], ["id2"]),
+        ("anchor2", "system", "Main House", [], []),
+        ("anchor3", "place", "Waiting Room", [], []),
+    ],
+    "notes": [
+        ("id1", "this is note one"),
+        ("id2", "this is note two"),
+        ("id3", "this is note three"),
+    ],
+    "owned_fields": [
+        ("title", "member", "member-001", None),
+        ("author", "member", "member-001", None),
+        ("auditorium", "group", "anchor4", None),
+    ],
+    "relationships": [
+        ("relationship-001", "related", "system", "anchor1", "system", "anchor2"),
+        ("relationship-002", "related", "system", "anchor2", "system", "anchor1"),
+    ],
+    "tree_roots": ["place-001"],
+    "tree_children": {
+        "place-001": ["anchor1", "anchor2"],
+        "anchor1": ["anchor4"],
+        "anchor2": ["anchor3"],
+        "anchor4": [],
+        "anchor3": [],
+    },
+    "placements": {
+        "anchor1": ["member-001", "member-002"],
+        "anchor3": ["member-004", "member-005"],
+        "anchor2": ["member-003"],
+    },
+    "popeye_occurrence": {
+        "visibility": {"mode": "explicit", "value": "self"},
+        "permissions": {"mode": "inherit"},
+    },
+    "mickey_occurrence": {
+        "visibility": {"mode": "inherit"},
+        "permissions": {"mode": "explicit", "value": ["read", "write"]},
+    },
+}
+
+FEED_ACCEPTANCE_BASELINE = {
+    "accountId": "account-001",
+    "displayName": "example-two-system-model",
+    "member_count": 500,
+    "anchors": [
+        ("system-001", "system", "North"),
+        ("system-002", "system", "South"),
+    ],
+    "tree_roots": ["system-001", "system-002"],
+    "visibility": {"mode": "explicit", "value": "trusted friends"},
+    "permissions": {"mode": "explicit", "value": ["read", "write"]},
+}
+
+
+def _legacy_or_owned_fields(account):
+    """Return (fieldName, objectType, objectId, description) from either feed shape."""
+    fields = account.get("customFields") or []
+    if fields and "customFieldTypeCode" in fields[0]:
+        return [
+            (rec["fieldName"], rec["objectType"], rec["objectId"], rec["description"])
+            for rec in fields
+        ]
+    names = {rec["fieldId"]: rec["fieldName"] for rec in fields}
+    owned = []
+    members = {member["memberId"]: member for member in account["members"]}
+    for member_id, display_name, _fronting, _archived, _notes, field_ids in FEED_MULTIPLE_BASELINE["named_members"]:
+        member = members[member_id]
+        for field_id in member.get("fieldIds") or []:
+            if names.get(field_id) == "related":
+                continue
+            owned.append((names[field_id], "member", member_id, None))
+        del display_name
+    for anchor in account["anchors"]:
+        for field_id in anchor.get("fieldIds") or []:
+            if names.get(field_id) == "related":
+                continue
+            owned.append((names[field_id], anchor["objectType"], anchor["anchorId"], None))
+    return owned
+
+
+def _legacy_or_canonical_relationships(account):
+    rows = []
+    anchors = {anchor["anchorId"]: anchor for anchor in account["anchors"]}
+    fields = {rec["fieldId"]: rec["fieldName"] for rec in account.get("customFields") or []}
+    for rec in account.get("relationships") or []:
+        if "relationshipTypeCode" in rec:
+            rows.append((
+                rec["relationshipId"], rec["relationshipTypeCode"],
+                rec["sourceObjectType"], rec["sourceObjectId"],
+                rec["targetObjectType"], rec["targetObjectId"],
+            ))
+            continue
+        source = anchors[rec["sourceAnchorId"]]
+        target_id = rec["targetAnchorId"]
+        target = anchors[target_id] if target_id is not None else None
+        rows.append((
+            rec["relationshipId"], fields[rec["fieldId"]],
+            source["objectType"], source["anchorId"],
+            None if target is None else target["objectType"],
+            target_id,
+        ))
+    return rows
+
+
+class PluralBridgeFeedSemanticBaselineTests(unittest.TestCase):
+    """Independent semantic checks for the PluralBridge feed fixtures."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.multiple = json.loads(
+            (FIXTURES / "pluralbridge" / "model-feed-multiple.json").read_text(encoding="utf-8")
+        )
+        cls.acceptance = json.loads(
+            (FIXTURES / "pluralbridge" / "acceptance-two-systems.json").read_text(encoding="utf-8")
+        )
+
+    def test_model_feed_multiple_preserves_captured_semantics(self):
+        account = self.multiple["account"]
+        baseline = FEED_MULTIPLE_BASELINE
+        self.assertEqual(account["accountId"], baseline["accountId"])
+        self.assertEqual(account["displayName"], baseline["displayName"])
+        self.assertEqual(account["email"], baseline["email"])
+        self.assertEqual(account["visibility"], baseline["visibility"])
+        self.assertEqual(account["permissions"], baseline["permissions"])
+        self.assertEqual(len(account["members"]), baseline["member_count"])
+        members = {member["memberId"]: member for member in account["members"]}
+        for member_id, name, fronting, archived, note_ids, _fields in baseline["named_members"]:
+            member = members[member_id]
+            self.assertEqual(member["displayName"], name)
+            self.assertEqual(member["fronting"], fronting)
+            self.assertEqual(member["isArchived"], archived)
+            self.assertEqual(member["noteIds"], note_ids)
+        self.assertTrue(all(member["isArchived"] is False for member in account["members"]))
+        anchors = [
+            (
+                anchor["anchorId"], anchor["objectType"], anchor["name"],
+                list(anchor.get("noteIds") or []),
+            )
+            for anchor in account["anchors"]
+        ]
+        self.assertEqual(
+            anchors,
+            [(anchor_id, kind, name, notes) for anchor_id, kind, name, _fields, notes in baseline["anchors"]],
+        )
+        self.assertEqual(
+            [(note["noteId"], note["body"]) for note in account["notes"]],
+            baseline["notes"],
+        )
+        for note in account["notes"]:
+            self.assertEqual(note["visibility"], {"mode": "inherit"})
+            self.assertEqual(note["permissions"], {"mode": "inherit"})
+        owned = [
+            (name, object_type, object_id, description)
+            for name, object_type, object_id, description in _legacy_or_owned_fields(account)
+        ]
+        self.assertEqual(owned, baseline["owned_fields"])
+        self.assertEqual(_legacy_or_canonical_relationships(account), baseline["relationships"])
+        self.assertEqual([node["anchorId"] for node in account["tree"]], baseline["tree_roots"])
+        tree = {node["anchorId"]: node for node in _walk(account["tree"])}
+        for anchor_id, children in baseline["tree_children"].items():
+            self.assertEqual([child["anchorId"] for child in tree[anchor_id]["children"]], children)
+        for anchor_id, member_ids in baseline["placements"].items():
+            self.assertEqual([occ["memberId"] for occ in tree[anchor_id]["members"]], member_ids)
+        popeye = next(occ for occ in tree["anchor1"]["members"] if occ["memberId"] == "member-001")
+        self.assertEqual(popeye["visibility"], baseline["popeye_occurrence"]["visibility"])
+        self.assertEqual(popeye["permissions"], baseline["popeye_occurrence"]["permissions"])
+        mickey = next(occ for occ in tree["anchor3"]["members"] if occ["memberId"] == "member-004")
+        self.assertEqual(mickey["visibility"], baseline["mickey_occurrence"]["visibility"])
+        self.assertEqual(mickey["permissions"], baseline["mickey_occurrence"]["permissions"])
+        theatre = next(anchor for anchor in account["anchors"] if anchor["anchorId"] == "anchor4")
+        self.assertEqual(theatre.get("noteIds"), ["id2"])
+
+    def test_acceptance_two_systems_preserves_captured_semantics(self):
+        account = self.acceptance["account"]
+        baseline = FEED_ACCEPTANCE_BASELINE
+        self.assertEqual(account["accountId"], baseline["accountId"])
+        self.assertEqual(account["displayName"], baseline["displayName"])
+        self.assertEqual(len(account["members"]), baseline["member_count"])
+        self.assertEqual(
+            [(anchor["anchorId"], anchor["objectType"], anchor["name"]) for anchor in account["anchors"]],
+            baseline["anchors"],
+        )
+        self.assertEqual([node["anchorId"] for node in account["tree"]], baseline["tree_roots"])
+        self.assertEqual(account["visibility"], baseline["visibility"])
+        self.assertEqual(account["permissions"], baseline["permissions"])
+        self.assertNotIn("customFields", account)
+        self.assertNotIn("relationships", account)
+        self.assertTrue(all(member["isArchived"] is False for member in account["members"]))
+        self.assertTrue(all(member["fronting"] is False for member in account["members"]))
+
+
+def load_pluralbridge():
+    spec = importlib.util.spec_from_file_location("gen_pluralbridge", ROOT / "gen-pluralbridge.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class PluralBridgeFeedMigrationTests(unittest.TestCase):
+    """Owned fields and canonical relationships on PluralBridge feed imports."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.engine = load_engine()
+        cls.pluralbridge = load_pluralbridge()
+
+    def _render(self, feed_text):
+        model = self.engine._Parser("feed.txt", feed_text).parse()
+        export, gaps = self.pluralbridge.render_import_model(model)
+        self.pluralbridge.check_import_export(export, "feed.txt")
+        return export, gaps
+
+    def test_zero_system_and_place_group_ownership(self):
+        export, gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  Place: Hub:hub
+  [
+    field: id1 'Harbor light'
+    Group: Theatre:theatre
+    [
+      field: id2 'Main stage'
+      Member: Ada
+      [
+        field: id3 'Navigator'
+      ]
+    ]
+  ]
+  CustomFields
+  [
+    Field:id1 'beacon'
+    Field:id2 'auditorium'
+    Field:id3 'title'
+  ]
+]
+""")
+        self.assertEqual(gaps, [])
+        fields = {rec["fieldId"]: rec for rec in export["account"]["customFields"]}
+        self.assertEqual(fields["id1"]["customFieldTypeCode"], 6)
+        self.assertEqual(fields["id1"]["objectType"], "place")
+        self.assertEqual(fields["id1"]["objectId"], "hub")
+        self.assertEqual(fields["id1"]["description"], "Harbor light")
+        self.assertEqual(fields["id2"]["objectType"], "group")
+        self.assertEqual(fields["id2"]["objectId"], "theatre")
+        self.assertEqual(fields["id3"]["customFieldTypeCode"], 5)
+        self.assertEqual(fields["id3"]["objectType"], "member")
+        self.assertEqual(fields["id3"]["description"], "Navigator")
+        self.assertFalse(any(anchor["objectType"] == "system" for anchor in export["account"]["anchors"]))
+
+    def test_multiple_root_system_ownership_and_ranks(self):
+        export, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: North:north
+  [
+    field: id2 'B'
+    field: id1 'A'
+  ]
+  System: South:south
+  [
+    field: id3 'C'
+  ]
+  CustomFields
+  [
+    Field:id1 'first'
+    Field:id2 'second'
+    Field:id3 'third'
+  ]
+]
+""")
+        self.assertEqual([node["anchorId"] for node in export["account"]["tree"]], ["north", "south"])
+        north = [rec for rec in export["account"]["customFields"] if rec["objectId"] == "north"]
+        self.assertEqual([(rec["fieldId"], rec["rank"], rec["description"]) for rec in north], [
+            ("id2", 1, "B"),
+            ("id1", 2, "A"),
+        ])
+        south = next(rec for rec in export["account"]["customFields"] if rec["objectId"] == "south")
+        self.assertEqual(south["rank"], 1)
+        self.assertEqual(south["objectType"], "system")
+
+    def test_shared_field_splits_and_keeps_owner_values(self):
+        export, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    Member: Ada
+    [
+      field: id1 'Sailor'
+    ]
+    Member: Bea
+    [
+      field: id1 'Cook'
+    ]
+  ]
+  CustomFields
+  [
+    Field:id1 'title'
+  ]
+]
+""")
+        fields = export["account"]["customFields"]
+        self.assertEqual(len(fields), 2)
+        by_owner = {rec["objectId"]: rec for rec in fields}
+        self.assertEqual(by_owner["member-001"]["fieldId"], "id1--member-member-001")
+        self.assertEqual(by_owner["member-001"]["description"], "Sailor")
+        self.assertEqual(by_owner["member-002"]["fieldId"], "id1--member-member-002")
+        self.assertEqual(by_owner["member-002"]["description"], "Cook")
+        self.assertEqual({rec["fieldName"] for rec in fields}, {"title"})
+
+    def test_single_owner_keeps_original_identifier(self):
+        export, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    Member: Ada
+    [
+      field: id1 'Sailor'
+    ]
+  ]
+  CustomFields
+  [
+    Field:id1 'title'
+  ]
+]
+""")
+        rec = export["account"]["customFields"][0]
+        self.assertEqual(rec["fieldId"], "id1")
+        self.assertEqual(rec["description"], "Sailor")
+
+    def test_split_identifier_collision_is_rejected(self):
+        with self.assertRaises(self.pluralbridge.ImportRenderError) as caught:
+            self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    Member: Ada
+    [
+      field: id1 'Sailor'
+      field: id1--member-member-002 'Taken'
+    ]
+    Member: Bea
+    [
+      field: id1 'Cook'
+    ]
+  ]
+  CustomFields
+  [
+    Field:id1 'title'
+    Field:id1--member-member-002 'alias'
+  ]
+]
+""")
+        self.assertIn("collides with another id", str(caught.exception))
+
+    def test_repeated_member_placement_keeps_one_owned_field(self):
+        export, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    Member: Ada
+    [
+      field: id1 'Sailor'
+    ]
+    Group: Theatre
+    [
+      Member: Ada
+      [
+        field: id1
+      ]
+    ]
+  ]
+  CustomFields
+  [
+    Field:id1 'title'
+  ]
+]
+""")
+        fields = export["account"]["customFields"]
+        self.assertEqual(len(fields), 1)
+        self.assertEqual(fields[0]["fieldId"], "id1")
+        self.assertEqual(fields[0]["objectId"], "member-001")
+        self.assertEqual(fields[0]["description"], "Sailor")
+        tree_members = []
+        def walk(nodes):
+            for node in nodes:
+                tree_members.extend(occ["memberId"] for occ in node.get("members") or [])
+                walk(node.get("children") or [])
+        walk(export["account"]["tree"])
+        self.assertEqual(tree_members.count("member-001"), 2)
+
+    def test_null_and_empty_values_are_distinct(self):
+        export, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    Member: Ada
+    [
+      field: id1
+      field: id2 ''
+    ]
+  ]
+  CustomFields
+  [
+    Field:id1 'title'
+    Field:id2 'author'
+  ]
+]
+""")
+        fields = {rec["fieldId"]: rec for rec in export["account"]["customFields"]}
+        self.assertIsNone(fields["id1"]["description"])
+        self.assertEqual(fields["id2"]["description"], "")
+
+    def test_unused_field_is_omitted_and_gapped(self):
+        export, gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    Member: Ada
+  ]
+  CustomFields
+  [
+    Field:id1 'title'
+  ]
+]
+""")
+        self.assertNotIn("customFields", export["account"])
+        self.assertTrue(any("has no owner and was not serialized" in gap for gap in gaps))
+
+    def test_relationship_label_field_stays_an_owned_field(self):
+        export, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor:anchor1
+  [
+    related->Main House:anchor2
+    Member: Ada
+    [
+      field: rel 'kept'
+    ]
+  ]
+  System: Main House:anchor2
+  [
+    Member: Bea
+  ]
+  CustomFields
+  [
+    Field:rel 'related'
+  ]
+]
+""")
+        fields = export["account"]["customFields"]
+        self.assertEqual(len(fields), 1)
+        self.assertEqual(fields[0]["fieldId"], "rel")
+        self.assertEqual(fields[0]["fieldName"], "related")
+        self.assertEqual(fields[0]["description"], "kept")
+        row = export["account"]["relationships"][0]
+        self.assertEqual(row["relationshipTypeCode"], "related")
+        self.assertEqual(row["customFieldTypeCode"], 2)
+        self.assertNotIn("fieldId", row)
+
+    def test_type_1_null_target_and_case_normalized_labels(self):
+        export, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor:anchor1
+  [
+    Evolving->
+  ]
+]
+""")
+        row = export["account"]["relationships"][0]
+        self.assertEqual(row["customFieldTypeCode"], 1)
+        self.assertEqual(row["relationshipTypeCode"], "evolving")
+        self.assertIsNone(row["targetObjectType"])
+        self.assertIsNone(row["targetObjectId"])
+        self.assertEqual(row["sourceObjectId"], "anchor1")
+
+    def test_obsolete_feed_properties_are_rejected(self):
+        export, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor:anchor1
+  [
+    related->Main House:anchor2
+    Member: Ada
+    [
+      field: id1
+    ]
+  ]
+  System: Main House:anchor2
+  [
+    Member: Bea
+  ]
+  CustomFields
+  [
+    Field:id1 'title'
+  ]
+]
+""")
+        members = export["account"]["members"]
+        members[0]["fieldIds"] = ["id1"]
+        with self.assertRaises(AssertionError) as caught:
+            self.pluralbridge.check_import_export(export, "feed.txt")
+        self.assertIn("fieldIds", str(caught.exception))
+
+        export, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor:anchor1
+  [
+    related->Main House:anchor2
+    Member: Ada
+  ]
+  System: Main House:anchor2
+  [
+    Member: Bea
+  ]
+]
+""")
+        export["account"]["relationships"][0]["sourceAnchorId"] = "anchor1"
+        with self.assertRaises(AssertionError) as caught:
+            self.pluralbridge.check_import_export(export, "feed.txt")
+        self.assertIn("sourceAnchorId", str(caught.exception))
+
+    def test_duplicate_field_names_on_the_same_owner(self):
+        export, gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    Member: Ada
+    [
+      field: id1 'Host'
+      field: id2 'Blue'
+    ]
+  ]
+  CustomFields
+  [
+    Field:id1 'Role'
+    Field:id2 'Role'
+  ]
+]
+""")
+        self.assertEqual(gaps, [])
+        fields = export["account"]["customFields"]
+        self.assertEqual(
+            [(rec["fieldId"], rec["fieldName"], rec["description"], rec["rank"], rec["objectId"]) for rec in fields],
+            [
+                ("id1", "Role", "Host", 1, "member-001"),
+                ("id2", "Role", "Blue", 2, "member-001"),
+            ],
+        )
+
+    def test_duplicate_field_names_across_owners(self):
+        export, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor:harbor
+  [
+    field: id1 'North'
+    Member: Ada
+    [
+      field: id2 'South'
+    ]
+  ]
+  CustomFields
+  [
+    Field:id1 'Role'
+    Field:id2 'Role'
+  ]
+]
+""")
+        fields = {rec["fieldId"]: rec for rec in export["account"]["customFields"]}
+        self.assertEqual(fields["id2"]["fieldName"], "Role")
+        self.assertEqual(fields["id2"]["objectType"], "member")
+        self.assertEqual(fields["id2"]["objectId"], "member-001")
+        self.assertEqual(fields["id2"]["description"], "South")
+        self.assertEqual(fields["id1"]["fieldName"], "Role")
+        self.assertEqual(fields["id1"]["objectType"], "system")
+        self.assertEqual(fields["id1"]["objectId"], "harbor")
+        self.assertEqual(fields["id1"]["description"], "North")
+
+    def test_repeated_identical_anchor_values_do_not_duplicate_records(self):
+        export, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor:harbor
+  [
+    field: id1 'Main stage'
+    field: id1 'Main stage'
+  ]
+  CustomFields
+  [
+    Field:id1 'auditorium'
+  ]
+]
+""")
+        fields = export["account"]["customFields"]
+        self.assertEqual(len(fields), 1)
+        self.assertEqual(fields[0]["fieldId"], "id1")
+        self.assertEqual(fields[0]["objectType"], "system")
+        self.assertEqual(fields[0]["objectId"], "harbor")
+        self.assertEqual(fields[0]["description"], "Main stage")
+        self.assertEqual(fields[0]["rank"], 1)
+
+    def test_shared_field_member_and_anchor_keep_owner_values(self):
+        export, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor:harbor
+  [
+    field: id1 'System value'
+    Member: Ada
+    [
+      field: id1 'Member value'
+    ]
+  ]
+  CustomFields
+  [
+    Field:id1 'Role'
+  ]
+]
+""")
+        fields = {rec["objectId"]: rec for rec in export["account"]["customFields"]}
+        self.assertEqual(len(fields), 2)
+        self.assertEqual(fields["member-001"]["fieldId"], "id1--member-member-001")
+        self.assertEqual(fields["member-001"]["description"], "Member value")
+        self.assertEqual(fields["member-001"]["customFieldTypeCode"], 5)
+        self.assertEqual(fields["harbor"]["fieldId"], "id1--system-harbor")
+        self.assertEqual(fields["harbor"]["description"], "System value")
+        self.assertEqual(fields["harbor"]["customFieldTypeCode"], 6)
+        self.assertEqual(fields["harbor"]["objectType"], "system")
+
+
 class RejectedFeedPreservesOutputTests(unittest.TestCase):
     """Parse and render failures go through main and do not replace a previous file."""
 
@@ -431,6 +1141,81 @@ Account
   ]
 ]
 """, "undefined field 'missing'")
+
+    def test_unsupported_relationship_label_is_rejected(self):
+        self._reject("pluralbridge", """
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    parent->Main House
+  ]
+  System: Main House
+  [
+    Member: Ada
+  ]
+]
+""", "unsupported relationship label")
+
+    def test_type_2_relationship_without_target_is_rejected(self):
+        self._reject("pluralbridge", """
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    related->
+  ]
+]
+""", "type 2 relationship")
+
+    def test_conflicting_anchor_field_values_are_rejected(self):
+        self._reject("pluralbridge", """
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    field: id1 'Main stage'
+    field: id1 'Side stage'
+  ]
+  CustomFields
+  [
+    Field:id1 'auditorium'
+  ]
+]
+""", "value conflicts")
+
+    def test_conflicting_member_field_values_are_rejected(self):
+        self._reject("pluralbridge", """
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    Member: Ada
+    [
+      field: id1 'Sailor'
+    ]
+    Group: Theatre
+    [
+      Member: Ada
+      [
+        field: id1 'Cook'
+      ]
+    ]
+  ]
+  CustomFields
+  [
+    Field:id1 'title'
+  ]
+]
+""", "value conflicts")
 
     def test_undefined_relationship_target(self):
         self._reject("pluralbridge", """

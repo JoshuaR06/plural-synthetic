@@ -384,18 +384,17 @@ def _placements(spec):
     return rows
 
 
-def _shape_anchor(rec, object_type, field_ids=None, tags=None, note_ids=None):
-    """Shared account.anchors[] record. Empty fieldIds, noteIds, and tags are omitted.
+def _shape_anchor(rec, object_type, tags=None, note_ids=None):
+    """Shared account.anchors[] record. Empty noteIds and tags are omitted.
 
-    Only feed imports pass field_ids. Canonical fields name their owner on the field record.
+    Custom fields name their owner on the field record. Anchors do not carry fieldIds.
+    Feed imports may still record noteIds on the anchor that cited the note.
     """
     id_field = ANCHOR_ID_FIELDS[object_type]
     payload = {k: v for k, v in rec.items() if k != id_field}
     out = {"anchorId": rec[id_field], "objectType": object_type}
     for key in sorted(payload):
         out[key] = payload[key]
-    if field_ids:
-        out["fieldIds"] = list(field_ids)
     if note_ids:
         out["noteIds"] = list(note_ids)
     if tags:
@@ -403,14 +402,12 @@ def _shape_anchor(rec, object_type, field_ids=None, tags=None, note_ids=None):
     return out
 
 
-def _shape_member(rec, field_ids, note_ids, fronting):
+def _shape_member(rec, note_ids, fronting):
     """Shared account.members[] payload. Fronting is member-wide, never copied onto tree occurrences.
 
-    Canonical assembly passes field_ids None. Feed imports pass a list, which is kept even when empty.
+    Custom fields name their owner on the field record. Members do not carry fieldIds.
     """
     shaped = _id_first(rec, "memberId")
-    if field_ids is not None:
-        shaped["fieldIds"] = list(field_ids)
     shaped["noteIds"] = list(note_ids)
     shaped["fronting"] = fronting
     return shaped
@@ -422,17 +419,6 @@ def _member_occ(member_id, tags=None):
     if tags:
         occ["tags"] = list(tags)
     return _ensure_inherit_settings(occ)
-
-
-def _shape_relationship(rel, index):
-    """Feed-adapter row. Label is customFields.fieldName for fieldId; targetAnchorId may be JSON null."""
-    rec = {
-        "relationshipId": rel.get("relationshipId", f"relationship-{index:03d}"),
-        "sourceAnchorId": rel["sourceAnchorId"],
-        "fieldId": rel["fieldId"],
-        "targetAnchorId": rel.get("targetAnchorId"),
-    }
-    return rec
 
 
 def _canonical_relationship_policy(rel, key, relationship_id):
@@ -470,21 +456,17 @@ def _shape_custom_field(rec):
 
     Type 5 and type 6 owned fields emit OWNED_FIELD_KEYS and no inherit settings.
     Unexpected owned-field properties are rejected before serialization.
-    Feed imports still shape unowned label fields with identifier-first sorted keys
-    and visibility and permissions last.
     """
     payload = dict(rec)
     if "customFieldId" in payload:
         payload["fieldId"] = payload.pop("customFieldId")
     code = payload.get("customFieldTypeCode")
-    if code in OWNED_FIELD_TYPE_CODES:
-        extra = [key for key in payload if key not in OWNED_FIELD_KEYS]
-        assert not extra, (
-            f"custom field {payload.get('fieldId')}: unexpected type {code} properties {extra}")
-        shaped = {key: payload[key] for key in OWNED_FIELD_KEYS}
-        return shaped
-    shaped = _id_first(payload, "fieldId", extra_last=("visibility", "permissions"))
-    return _ensure_inherit_settings(shaped)
+    assert code in OWNED_FIELD_TYPE_CODES, (
+        f"custom field {payload.get('fieldId')}: unsupported customFieldTypeCode {code!r}")
+    extra = [key for key in payload if key not in OWNED_FIELD_KEYS]
+    assert not extra, (
+        f"custom field {payload.get('fieldId')}: unexpected type {code} properties {extra}")
+    return {key: payload[key] for key in OWNED_FIELD_KEYS}
 
 
 def _shape_membership(system_id, index, override):
@@ -647,7 +629,7 @@ def assemble(spec):
         else:
             fronting = mid in derived_fronting
         # Inherit settings are not applied to shared members.
-        shared_members.append(_shape_member(rec, None, notes_by_member[mid], fronting))
+        shared_members.append(_shape_member(rec, notes_by_member[mid], fronting))
 
     shaped_notes = []
     for rec in notes:
@@ -1684,8 +1666,8 @@ def validate_references(export, name="export"):
 
     Member noteIds and anchor noteIds must name a note in this account.
     The twelve canonical examples do not set anchor noteIds.
-    Feed imports keep sourceAnchorId, fieldId, and targetAnchorId.
-    Canonical rows use object type and id endpoints.
+    Feed imports may still record anchor noteIds.
+    Relationship rows use object type and id endpoints.
     """
     account = _acct(export)
     member_ids = ids_in(account["members"], "memberId")
@@ -1708,8 +1690,8 @@ def validate_references(export, name="export"):
             f"{name}: member {member.get('memberId')} fronting must be a boolean")
         for nid in member.get("noteIds") or []:
             assert nid in note_ids, f"{name}: member {member['memberId']} note {nid} missing"
-        for fid in member.get("fieldIds") or []:
-            assert fid in field_ids, f"{name}: member {member['memberId']} field {fid} missing"
+        assert "fieldIds" not in member, (
+            f"{name}: member {member['memberId']} fieldIds is not allowed")
 
     for rec in account.get("notes") or []:
         _assert_inherit_settings(rec, name, f"note {rec.get('noteId')}")
@@ -1718,38 +1700,22 @@ def validate_references(export, name="export"):
 
     for rec in account.get("customFields") or []:
         assert rec["fieldId"] in field_ids
-        if rec.get("customFieldTypeCode") in OWNED_FIELD_TYPE_CODES:
-            code = rec["customFieldTypeCode"]
-            assert "visibility" not in rec and "permissions" not in rec, (
-                f"{name}: custom field {rec['fieldId']} type {code} must not carry visibility or permissions")
-        else:
-            _assert_inherit_settings(rec, name, f"custom field {rec['fieldId']}")
+        code = rec.get("customFieldTypeCode")
+        assert code in OWNED_FIELD_TYPE_CODES, (
+            f"{name}: custom field {rec['fieldId']} has unsupported customFieldTypeCode {code!r}")
+        assert "visibility" not in rec and "permissions" not in rec, (
+            f"{name}: custom field {rec['fieldId']} type {code} must not carry visibility or permissions")
     seen_rel_ids = []
     for rec in account.get("relationships") or []:
         rid = rec.get("relationshipId")
-        canonical = "relationshipTypeCode" in rec or "sourceObjectId" in rec
-        if canonical:
-            assert isinstance(rid, str) and rid, (
-                f"{name}: relationship relationshipId must be a non-empty string")
-        else:
-            assert rid, f"{name}: relationship missing relationshipId"
+        assert isinstance(rid, str) and rid, (
+            f"{name}: relationship relationshipId must be a non-empty string")
         assert rid not in seen_rel_ids, f"{name}: duplicate relationshipId {rid}"
         seen_rel_ids.append(rid)
         for key in ("relationshipType", "relationshipStatus", "parentAnchorId", "anchorId"):
             assert key not in rec, f"{name}: relationship {rid} still has {key}"
-        if not canonical and any(key in rec for key in FEED_RELATIONSHIP_KEYS):
-            source = rec.get("sourceAnchorId")
-            field_id = rec.get("fieldId")
-            assert source, f"{name}: relationship {rid} sourceAnchorId is required"
-            assert field_id, f"{name}: relationship {rid} fieldId is required"
-            assert source in anchor_ids, f"{name}: relationship {rid} source {source} missing"
-            assert field_id in field_ids, f"{name}: relationship {rid} field {field_id} missing"
-            assert "targetAnchorId" in rec, f"{name}: relationship {rid} targetAnchorId is required"
-            target = rec["targetAnchorId"]
-            assert target not in (0, "", "null"), f"{name}: relationship {rid} targetAnchorId must be an id or JSON null"
-            if target is not None:
-                assert target in anchor_ids, f"{name}: relationship {rid} target {target} missing"
-            continue
+        for key in FEED_RELATIONSHIP_KEYS:
+            assert key not in rec, f"{name}: relationship {rid} must not carry {key}"
         members, anchors = _relationship_endpoint_ids(account)
         source_type = rec.get("sourceObjectType")
         source_id = rec.get("sourceObjectId")
@@ -1778,8 +1744,8 @@ def validate_references(export, name="export"):
             assert mid in member_ids, f"{name}: frontHistory {rec['frontHistoryId']} member {mid}"
 
     for anchor in account["anchors"]:
-        for fid in anchor.get("fieldIds") or []:
-            assert fid in field_ids, f"{name}: anchor {anchor['anchorId']} field {fid} missing"
+        assert "fieldIds" not in anchor, (
+            f"{name}: anchor {anchor['anchorId']} fieldIds is not allowed")
         for nid in anchor.get("noteIds") or []:
             assert nid in note_ids, f"{name}: anchor {anchor['anchorId']} note {nid} missing"
 
@@ -1987,7 +1953,7 @@ def validate_custom_field_ownership(export, name="export"):
 
     Owners resolve against shared members and anchors only. Placement in the tree
     is not consulted. Every canonical custom field names an owner.
-    Feed imports do not call this and keep fieldIds.
+    Feed imports call this after owned-field serialization.
     """
     account = _acct(export)
     owners = {("member", member["memberId"]) for member in account["members"]}
@@ -2045,7 +2011,7 @@ def validate_owned_field_records(export, name="export"):
 
 
 def validate_canonical_relationships(export, name="export"):
-    """Canonical type 1 and type 2 rows. Feed imports do not call this.
+    """Canonical type 1 and type 2 rows. Feed imports call this after relationship mapping.
 
     Key order is not checked here. Generation and regression tests enforce the
     serialized order. Inherit-only policies are the current synthetic fixture scope.
