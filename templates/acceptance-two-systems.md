@@ -4,7 +4,7 @@
 
 ## Contents
 
-`Config` sets width 64, height 64, and avatar `solid`. Account `example-two-system-model`, permission `read,write`, visibility `trusted friends`.
+`Config` sets width 64, height 64, and avatar `solid`. Account `example-two-system-model`, permission `viewer`, visibility `trusted friends`. Those account settings are reported as gaps.
 
 ```text
 System North
@@ -31,7 +31,7 @@ python gen-import-engine.py --model pluralbridge --scriptfspec templates/accepta
 | `out/imports/pluralbridge/acceptance-two-systems.json` | One account, two Systems, 500 members. |
 | `out/imports/pluralbridge/acceptance-two-systems-avatars/` | 500 PNGs, one per member id. North’s files are crosshatch. South’s files are solid. |
 
-The run prints no notices and no gaps. Account permission and visibility are the explicit values from the feed.
+The run prints two gaps, one for account permission and one for account visibility. Anchors and placements use inherit policies.
 
 Simply Plural, PluralPort, and PluralKit require one System. This file has two, so those commands return an error and do not replace an existing output for this stem.
 

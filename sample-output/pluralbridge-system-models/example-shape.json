@@ -5,14 +5,12 @@
       {
         "memberId": "member-A",
         "displayName": "Member A",
-        "fieldIds": ["field-1"],
         "noteIds": [],
 		"fronting": true
       },
       {
         "memberId": "member-B",
         "displayName": "Member B",
-        "fieldIds": [],
         "noteIds": ["note-1"],
 		"fronting": false
       }
@@ -21,26 +19,18 @@
       {
         "noteId": "note-1",
         "title": "Archive Note",
-        "body": "some body text",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "body": "some body text"
       }
     ],
     "customFields": [
       {
         "fieldId": "field-1",
-        "fieldName": "related",
-        "description": "Relationship label for related anchors",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "customFieldTypeCode": 5,
+        "description": "Host",
+        "fieldName": "Member Role",
+        "objectId": "member-A",
+        "objectType": "member",
+        "rank": 1
       }
     ],
     "anchors": [
@@ -55,26 +45,57 @@
         "anchorId": "place-Hub",
         "members": [
           {
-            "memberId": "member-A",
-            "visibility": {
-              "mode": "explicit",
-              "value": "self"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "memberId": "member-A"
           },
           {
-            "memberId": "member-B",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "memberId": "member-B"
           }
         ],
         "children": []
+      }
+    ],
+    "visibilityPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "place-Hub",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "place-Hub",
+        "memberId": "member-A",
+        "visibilityMode": "explicit",
+        "visibilityTypeId": 1
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "place-Hub",
+        "memberId": "member-B",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      }
+    ],
+    "permissionPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "place-Hub",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "place-Hub",
+        "memberId": "member-A",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "place-Hub",
+        "memberId": "member-B",
+        "permissionMode": "inherit",
+        "permissionCode": null
       }
     ]
   }

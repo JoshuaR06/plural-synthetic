@@ -74,7 +74,7 @@ feed feature.
 
 | Target | What this cut writes | What it does not take as-is |
 |---|---|---|
-| PluralBridge | One hierarchical account. Place, System, and Group anchors, shared members, repeated placements, and relationships. | Anchor permission and visibility, field values, archive state, privacy buckets, friends, custom fronts, and member descriptions are printed as gaps and left out of the JSON. Visibility `self` is kept and printed as a notice. |
+| PluralBridge | One hierarchical account. Place, System, and Group anchors, shared members, repeated placements, owned type 5 and type 6 custom fields, canonical type 1 and type 2 relationships, and independent `visibilityPolicies` and `permissionPolicies` collections. | Account permission and visibility, archive state, privacy buckets, friends, custom fronts, and member descriptions are printed as gaps and left out of the JSON. Legacy visibility `self` maps to explicit catalog ID `1`, the same as `only you`. Reserved `selected people` and `read`/`write` permissions are errors. Anchor `noteIds` remain a feed-specific limitation. |
 | Simply Plural | The observed direct-export shape: collection arrays and `_id` records. The supplied specimen is the single-System feed. | A Place, a second or nested System, an anchor relationship, or a Group custom-field association is an error. Account email and operation permissions are notices, not fields. Privacy is mapped to the observed `private` and `preventTrusted` flags. |
 | PluralPort | One file using the captured specification, `openplural_version` `"0.1"`. The supplied specimen is the single-System feed. | A Place, a second or nested System, an anchor relationship, a Group custom-field association, or a note with no member is an error. Account identity, archive reasons, operation permissions, and friend or bucket data are preserved in an extension and reported as warnings. There is no official JSON Schema check. |
 | PluralKit | One native version-2 owner export. The supplied specimen is the single-System feed. | A Place or a second or nested System is an error. Group nesting, notes, custom fields, friends, buckets, custom fronts, archive state, and relationships are notices. They are not extra JSON keys. Privacy is only `public` or `private`, so a narrower audience is reported. |
@@ -176,15 +176,17 @@ reference and not a thirteenth canonical model.
 
 Shared members and anchors live in account-level peer collections. Tree nodes reference anchors;
 member occurrences reference shared members. Nesting is containment; array order is display
-order. Notes belong to members through `noteIds`; fields are associated through `fieldIds`.
-Directed structure uses `account.relationships` (`sourceAnchorId`, `fieldId`, `targetAnchorId`).
-The label comes from the referenced custom field's `fieldName`. Reverse direction is a separate
-row. A null target is literal JSON `null`. Display combines labels for the same source/target and
+order. Notes belong to members through `account.members[].noteIds`. These twelve exports do not include a `memberNotes` collection. `validate_export` rejects `noteIds` on a System, Place, or Group anchor. Each ordinary custom field names its owner in `objectId` and `objectType`: type 5 fields belong to a Member and type 6 fields to a System, Group, or Place. Both types store the owner value in `description` and a rank that may be null on a stored record; generated examples use ranks 1..n per owner.
+Directed structure uses `account.relationships`. Each canonical row names a global type 1
+Myself or type 2 Other definition through `customFieldTypeCode` and `relationshipTypeCode`,
+and names its endpoints with object type and id. Reverse direction is a separate row.
+A Myself target is literal JSON `null`. Display combines labels for the same source/target and
 appends `->Target` only when a target exists. Root and child graph records are omitted.
 The relationship JSON format, worked examples, and per-example results are in
 [`fixtures/pluralbridge-system-models/README.md`](fixtures/pluralbridge-system-models/README.md#field-level-relationship-encoding).
-`privacyBuckets`, `visibilityScopes`, and access memberships are omitted. Notes, custom fields,
-and tree member occurrences carry visibility and permissions. Current fronting is a Boolean on
+`privacyBuckets`, `visibilityScopes`, and access memberships are omitted. Visibility and
+permission values live in `visibilityPolicies` and `permissionPolicies`. Accounts, notes, shared
+members, and type 5 or type 6 fields have no individual policies. Canonical examples use inherit policies. Current fronting is a Boolean on
 the shared member and applies across every occurrence, independently of focused anchor.
 
 These examples keep PluralBridge's own id style. Aurora and the edge files use the `synthetic-`
@@ -229,7 +231,20 @@ Littles            Wren
 deleted before the export, and two members who are fronting right now (open entries with a
 start time and no end time).
 
-**Notes**: two notes, one with an empty title.
+**Notes**: four notes. Nova (`synthetic-member-0001`) owns three. Ember (`synthetic-member-0002`) owns one. The owner is the Note’s `member` field. A filename or the order of the files does not assign an owner.
+
+| File | ID | Owner | Title | `color` | `date` | `lastOperationTime` | `supportMarkdown` |
+|---|---|---|---|---|---|---|---|
+| `notes/1.json` | `synthetic-note-0001` | Nova | Synthetic note | `#7C5CBF` | `1756072000000` | `1756075600000` | `true` |
+| `notes/2.json` | `synthetic-note-0002` | Ember | empty string | `#D9482B` | `1756140400000` | `1756144000000` | `false` |
+| `notes/3.json` | `synthetic-note-0003` | Nova | Literal markdown | `#3D7EA6` | `1756208800000` | `1756216000000` | `false` |
+| `notes/4.json` | `synthetic-note-0004` | Nova | Unspecified markdown | `#C47B2B` | `1756288000000` | `1756291600000` | `null` |
+
+`synthetic-note-0001` is formatted Markdown: a heading, bold, italic, and a list. `synthetic-note-0003` keeps those markers as literal text. An empty title is a valid string. `supportMarkdown` is `true`, `false`, or JSON `null`. `color`, `date`, and `lastOperationTime` use those source field names. `date` is the creation timestamp and `lastOperationTime` is later.
+
+`simplyplural-official.json` stores the same four records in one `notes` array. Each record uses `_id`. The PluralBridge folder stores one wrapped record per `notes/N.json` file, as `{exists, id, content}`. Aside from that wrapper, the ID, `member`, title, body, color, timestamps, and Markdown flag match. `pluralbridge-export.zip` stores those same collection bytes, including `manifest.json` at the folder root.
+
+`manifest.json` has a `files` array with one entry per Notes file. `filename` is the relative path, such as `notes/1.json`. `member_id` is copied from the Note’s `member` field. `note_count` is the number of Notes in that file. Every Notes file belongs to exactly one member. A second run writes the same JSON and the same zip bytes.
 
 ## Edge cases, and why each one is there
 
@@ -310,7 +325,7 @@ welcome.
 | [`docs/pluralport/pluralport-feed-mapping.md`](docs/pluralport/pluralport-feed-mapping.md) | How the single-System feed is mapped to PluralPort. |
 | [`docs/pluralkit/pluralkit-record-reference.md`](docs/pluralkit/pluralkit-record-reference.md) | PluralKit version-2 owner-export records. |
 | [`docs/pluralkit/pluralkit-feed-mapping.md`](docs/pluralkit/pluralkit-feed-mapping.md) | How the single-System feed is mapped to PluralKit. |
-| [`docs/visibility-permissions-roles.txt`](docs/visibility-permissions-roles.txt) | Visibility, permission, and role vocabulary used when a mapping names those words. |
+| [`docs/visibility-permissions-roles.txt`](docs/visibility-permissions-roles.txt) | Shared feed visibility and permission tokens, plus the PluralBridge catalog and permission codes. |
 
 These are reference samples, written to show a format. They are not the files produced by the
 template commands:

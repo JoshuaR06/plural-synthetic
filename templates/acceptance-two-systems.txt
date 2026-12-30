@@ -8,7 +8,7 @@ Account
 [
   name:example-two-system-model
   email:example-two-system-model@example.org
-  Permission: read,write
+  Permission: viewer
   Visibility: trusted friends
 
   System: North

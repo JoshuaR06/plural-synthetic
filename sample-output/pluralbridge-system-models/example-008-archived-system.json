@@ -18,10 +18,8 @@
         "displayName": "A",
         "isArchived": false,
         "pronouns": "she/her",
-        "fieldIds": [],
         "noteIds": [
-          "note-001",
-          "note-002"
+          "note-001"
         ],
         "fronting": false
       },
@@ -32,7 +30,6 @@
         "displayName": "B",
         "isArchived": false,
         "pronouns": "they/them",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -44,8 +41,9 @@
         "displayName": "Archive A",
         "isArchived": true,
         "pronouns": "she/her",
-        "fieldIds": [],
-        "noteIds": [],
+        "noteIds": [
+          "note-002"
+        ],
         "fronting": false
       },
       {
@@ -56,7 +54,6 @@
         "displayName": "Archive B",
         "isArchived": true,
         "pronouns": "they/them",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       }
@@ -64,16 +61,10 @@
     "notes": [
       {
         "noteId": "note-001",
-        "body": "Synthetic note attached to the active Current System.",
+        "body": "Synthetic note about the active Current System.",
         "isArchived": false,
         "supportsMarkdown": true,
-        "title": "Current System note",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "title": "Current context note"
       },
       {
         "noteId": "note-002",
@@ -81,12 +72,6 @@
         "isArchived": true,
         "supportsMarkdown": true,
         "title": "Old Map migration note",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        },
         "tags": [
           "historical-note"
         ]
@@ -95,26 +80,12 @@
     "customFields": [
       {
         "fieldId": "custom-field-001",
-        "description": "Synthetic custom field defined in Current System.",
+        "customFieldTypeCode": 6,
+        "description": "Current",
         "fieldName": "System Role",
-        "fieldType": "text",
-        "supportsMarkdown": false,
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
-      },
-      {
-        "fieldId": "custom-field-archived",
-        "fieldName": "archived",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "objectId": "system-001",
+        "objectType": "system",
+        "rank": 1
       }
     ],
     "anchors": [
@@ -125,10 +96,7 @@
         "description": "Active root-level System.",
         "isArchived": false,
         "name": "Current System",
-        "status": "active",
-        "fieldIds": [
-          "custom-field-001"
-        ]
+        "status": "active"
       },
       {
         "anchorId": "system-002",
@@ -166,22 +134,10 @@
         "anchorId": "system-001",
         "members": [
           {
-            "memberId": "member-001",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "memberId": "member-001"
           },
           {
-            "memberId": "member-002",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "memberId": "member-002"
           }
         ],
         "children": [
@@ -189,22 +145,10 @@
             "anchorId": "group-001",
             "members": [
               {
-                "memberId": "member-001",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "memberId": "member-001"
               },
               {
-                "memberId": "member-002",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "memberId": "member-002"
               }
             ],
             "children": []
@@ -218,25 +162,13 @@
             "memberId": "member-003",
             "tags": [
               "historical-system-member"
-            ],
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            ]
           },
           {
             "memberId": "member-004",
             "tags": [
               "historical-system-member"
-            ],
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            ]
           }
         ],
         "children": [
@@ -244,22 +176,10 @@
             "anchorId": "group-002",
             "members": [
               {
-                "memberId": "member-003",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "memberId": "member-003"
               },
               {
-                "memberId": "member-004",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "memberId": "member-004"
               }
             ],
             "children": []
@@ -270,9 +190,190 @@
     "relationships": [
       {
         "relationshipId": "relationship-001",
-        "sourceAnchorId": "system-002",
-        "fieldId": "custom-field-archived",
-        "targetAnchorId": null
+        "customFieldTypeCode": 1,
+        "relationshipTypeCode": "archived",
+        "sourceObjectType": "system",
+        "sourceObjectId": "system-002",
+        "targetObjectType": null,
+        "targetObjectId": null
+      }
+    ],
+    "visibilityPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "group-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "group-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-001",
+        "memberId": "member-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-001",
+        "memberId": "member-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-002",
+        "memberId": "member-003",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-002",
+        "memberId": "member-004",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-002",
+        "memberId": "member-003",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-002",
+        "memberId": "member-004",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "myselfRelationship",
+        "sourceObjectType": "system",
+        "sourceObjectId": "system-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      }
+    ],
+    "permissionPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "group-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "group-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-001",
+        "memberId": "member-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-001",
+        "memberId": "member-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-002",
+        "memberId": "member-003",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-002",
+        "memberId": "member-004",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-002",
+        "memberId": "member-003",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-002",
+        "memberId": "member-004",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "myselfRelationship",
+        "sourceObjectType": "system",
+        "sourceObjectId": "system-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
       }
     ],
     "frontHistory": [

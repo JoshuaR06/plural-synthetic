@@ -215,19 +215,43 @@
   "notes": [
     {
       "_id": "synthetic-note-0001",
+      "color": "#7C5CBF",
       "date": 1756072000000,
+      "lastOperationTime": 1756075600000,
       "member": "synthetic-member-0001",
-      "note": "Fictional note body for tests.",
-      "supportMarkdown": false,
+      "note": "## Fictional heading\n\nThis note has **bold** and *italic* text.\n\n- First fictional item\n- Second fictional item\n",
+      "supportMarkdown": true,
       "title": "Synthetic note"
     },
     {
       "_id": "synthetic-note-0002",
+      "color": "#D9482B",
       "date": 1756140400000,
+      "lastOperationTime": 1756144000000,
       "member": "synthetic-member-0002",
       "note": "Fictional note with an empty title.",
       "supportMarkdown": false,
       "title": ""
+    },
+    {
+      "_id": "synthetic-note-0003",
+      "color": "#3D7EA6",
+      "date": 1756208800000,
+      "lastOperationTime": 1756216000000,
+      "member": "synthetic-member-0001",
+      "note": "Fictional literal markdown: # not a heading, **not bold**, *not italic*.\n\n- not a list item\n",
+      "supportMarkdown": false,
+      "title": "Literal markdown"
+    },
+    {
+      "_id": "synthetic-note-0004",
+      "color": "#C47B2B",
+      "date": 1756288000000,
+      "lastOperationTime": 1756291600000,
+      "member": "synthetic-member-0001",
+      "note": "Fictional note whose markdown flag is null.",
+      "supportMarkdown": null,
+      "title": "Unspecified markdown"
     }
   ],
   "privacyBuckets": [

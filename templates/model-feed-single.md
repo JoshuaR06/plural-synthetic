@@ -39,7 +39,7 @@ python gen-import-engine.py --model pluralkit --scriptfspec templates/model-feed
 
 Those PNG names are the member ids the adapters assign. Popeye is `synthetic-member-0001` and `xfzjd`. Penny is `synthetic-member-0003` and `locum`. Both images are 64 by 64. Popeye is solid `#4a90e2`. Penny is crosshatch `#ff8800`. Members whose resolved style is `none` have no file. PluralKit leaves `avatar_url` null. A local PNG is not a hosted URL.
 
-The file also parses as PluralBridge. That target is not the regression fixture for this template. PluralBridge would keep the tree, including Backstage nested under Theatre, and print gaps for field values, archive state, buckets, friends, and the custom front. Use [`model-feed-multiple.md`](model-feed-multiple.md) and [`acceptance-two-systems.md`](acceptance-two-systems.md) for the PluralBridge counts the tests lock.
+The file also parses as PluralBridge. That target is not the regression fixture for this template. PluralBridge would keep the tree, including Backstage nested under Theatre, serialize Popeye’s field values as type 5 `description` values, and print gaps for archive state, buckets, friends, and the custom front. Use [`model-feed-multiple.md`](model-feed-multiple.md) and [`acceptance-two-systems.md`](acceptance-two-systems.md) for the PluralBridge counts the tests lock.
 
 ## How the three targets differ
 

@@ -49,14 +49,13 @@ Account
 │   ├── Member: A
 │   ├── Member: B
 │   ├── Member: C
-│   └── Groups
-│       ├── Group: Dancers
-│       │   ├── Member: B
-│       │   └── Group: Ballet
-│       │       └── Member: A
-│       └── Group: Musicians
-│           ├── Member: A
-│           └── Member: C
+│   ├── Group: Dancers
+│   │   ├── Member: B
+│   │   └── Group: Ballet
+│   │       └── Member: A
+│   └── Group: Musicians
+│       ├── Member: A
+│       └── Member: C
 ├── Notes
 └── Front history
 This is the simple default: one Account, one System anchor, members and groups inside it, and one focused anchor context.
@@ -70,10 +69,9 @@ Account
 ├── System: The Harbor
 │   ├── Member: A
 │   ├── Member: B
-│   └── Groups
-│       └── Group: Harbor Group
-│           ├── Member: A
-│           └── Member: B
+│   └── Group: Harbor Group
+│       ├── Member: A
+│       └── Member: B
 ├── System: The Observatory
 │   └── Member: C
 ├── Notes
@@ -89,10 +87,9 @@ Account
 ├── System: Main House
 │   ├── Member: Rowan
 │   ├── Member: Tess
-│   ├── Groups
-│   │   └── Group: Main House Group
-│   │       ├── Member: Rowan
-│   │       └── Member: Tess
+│   ├── Group: Main House Group
+│   │   ├── Member: Rowan
+│   │   └── Member: Tess
 │   └── Child System: The Workshop
 │       ├── Member: Kit
 │       └── Member: Lark
@@ -109,10 +106,9 @@ Account
 ├── System: Day Team (sibling->Night Team)
 │   ├── Member: A
 │   ├── Member: B
-│   └── Groups
-│       └── Group: Day Team Group
-│           ├── Member: A
-│           └── Member: B
+│   └── Group: Day Team Group
+│       ├── Member: A
+│       └── Member: B
 ├── System: Night Team (sibling->Day Team)
 │   ├── Member: C
 │   └── Member: D
@@ -120,7 +116,7 @@ Account
 └── Front history
 This is useful for Systems that see themselves as parallel, cooperative, or operationally separate.
 
-Encoding: two reciprocal sibling rows that share one account-owned sibling field: Day Team -> sibling -> Night Team, and Night Team -> sibling -> Day Team.
+Encoding: two reciprocal type 2 sibling rows: Day Team -> sibling -> Night Team, and Night Team -> sibling -> Day Team.
 
 5. Related Systems Plural Map
 Two Systems are related without a parent / child placement.
@@ -131,15 +127,14 @@ Account
 ├── System: The Harbor (related->The Archive)
 │   ├── Member: A
 │   ├── Member: B
-│   └── Groups
-│       └── Group: Harbor Group
-│           ├── Member: A
-│           └── Member: B
+│   └── Group: Harbor Group
+│       ├── Member: A
+│       └── Member: B
 ├── Notes
 └── Front history
 This could represent shared history, partial overlap, a past structure, or a loosely connected internal organization.
 
-Encoding: two reciprocal related rows that share one account-owned related field: The Harbor -> related -> The Archive, and The Archive -> related -> The Harbor. related is not parent/child and does not grant access.
+Encoding: two reciprocal type 2 related rows: The Harbor -> related -> The Archive, and The Archive -> related -> The Harbor. related is not parent/child and does not grant access.
 
 6. Subsystem / Nested Place Plural Map
 An internal cluster may have its own structure within a System, without requiring another System.
@@ -149,11 +144,10 @@ Account
 │   ├── Member: Alex
 │   ├── Member: Morgan
 │   ├── Member: Rae
-│   ├── Groups
-│   │   └── Group: Harbor Group
-│   │       ├── Member: Alex
-│   │       ├── Member: Morgan
-│   │       └── Member: Rae
+│   ├── Group: Harbor Group
+│   │   ├── Member: Alex
+│   │   ├── Member: Morgan
+│   │   └── Member: Rae
 │   └── Place: Morgan's Room
 │       ├── Member: M1
 │       └── Member: M2
@@ -174,15 +168,14 @@ Account
 ├── System: The Harbor
 │   ├── Member: A
 │   ├── Member: B
-│   └── Groups
-│       └── Group: Harbor Group
-│           ├── Member: A
-│           └── Member: B
+│   └── Group: Harbor Group
+│       ├── Member: A
+│       └── Member: B
 ├── Notes
 └── Front history
 This gives the user a way to preserve reality-in-progress without prematurely naming it.
 
-Encoding: North Wing has evolving and unknown as separate null-target rows. Both source from North Wing and reference account-owned custom fields named evolving and unknown. Do not name the connection as parent, child, sibling, related, subsystem, or ownership.
+Encoding: North Wing has evolving and unknown as separate type 1 Myself rows. Both source from North Wing and have a null target. Do not name the connection as parent, child, sibling, related, subsystem, or ownership.
 
 8. Archived System Plural Map
 A System or structure still matters historically, but is no longer active.
@@ -191,22 +184,20 @@ Account
 ├── System: Current System
 │   ├── Member: A
 │   ├── Member: B
-│   └── Groups
-│       └── Group: Current Group
-│           ├── Member: A
-│           └── Member: B
+│   └── Group: Current Group
+│       ├── Member: A
+│       └── Member: B
 ├── System: Old Map (archived)
 │   ├── Member: Archive A
 │   ├── Member: Archive B
-│   └── Groups
-│       └── Group: Old Map Group
-│           ├── Member: Archive A
-│           └── Member: Archive B
+│   └── Group: Old Map Group
+│       ├── Member: Archive A
+│       └── Member: Archive B
 ├── Notes
 └── Front history
 This helps preserve migration meaning, old fronting records, old notes, and past organization.
 
-Encoding: Old Map is a System that is no longer active. Encode lifecycle on that System: status archived, isArchived true. Current System remains status active, isArchived false. Old Map also has an archived null-target relationship label. Archive flags remain independent lifecycle data; the label does not change or cascade those flags. This example does not include a predecessor edge between Old Map and Current System.
+Encoding: Old Map is a System that is no longer active. Encode lifecycle on that System: status archived, isArchived true. Current System remains status active, isArchived false. Old Map also has a type 1 archived Myself row. Member archival stays on the member isArchived flag and is not stored as a relationship row. Archive flags remain independent lifecycle data; the archived row does not change or cascade those flags. This example does not include a predecessor edge between Old Map and Current System.
 
 Historical meaning is preserved by retaining Old Map and its existing members, groups, notes, front history, and associations. Archiving the System does not automatically change the lifecycle state of those associated objects. Per-object archive flags on those associated records are independent facts, not an automatic cascade.
 
@@ -291,7 +282,7 @@ Account
 └── Front history
 Members can be organized through Groups and Places without requiring a System.
 
-Encoding: This example has no relationship rows. Containment is the tree.
+Encoding: This example has no relationship rows. Containment is the tree. Three synthetic custom fields show ownership without a System: Popeye owns a type 5 field whose value is Navigator, The Harbor Group owns a type 6 field whose value is Harbor, and the Central Hub Place owns a type 6 field whose value is Hub.
 
 DESIGN RULES
 ------------
@@ -303,7 +294,7 @@ These examples illustrate the following PluralBridge design rules, grouped by su
 - Operations such as adding members require an anchor.
 - A root anchor has no parent anchor in its root placement; a Plural Map may have multiple root anchors.
 - An internal cluster can be represented using an appropriate anchor; it need not be a separate System.
-- Archived is an object status, not a relationship type.
+- Member archival is the member isArchived flag. Anchor archival is a type 1 archived relationship row. System lifecycle fields remain independent facts.
 
 2. Placement, Membership, and Relationships
 - Placement records where an object appears; structural membership records where a member belongs.
@@ -339,9 +330,12 @@ Settled JSON shape
 - Tree nodes reference anchors; member occurrences reference shared members.
 - Nesting expresses containment; array position expresses display order.
 - Repeated member occurrences retain one shared member identity.
-- Notes belong to members through noteIds; fields are associated through fieldIds.
-- Notes and custom fields carry visibility and permissions.
-- Each tree member occurrence carries its own visibility and permissions.
+- Notes belong to members through noteIds.
+- An ordinary custom field names its owner with customFieldTypeCode, objectId, and objectType. Type 5 fields belong to a Member. Type 6 fields belong to an Anchor of type system, group, or place. Ownership is independent of placement and membership.
+- Type 5 and type 6 fields share one payload: description is the stored value and rank is present. Both types omit fieldType, supportsMarkdown, visibility, and permissions.
+- Visibility and permission values live in visibilityPolicies and permissionPolicies. Each applicable owner has one record in each collection.
+- policyScope distinguishes anchor, memberPlacement, myselfRelationship, and otherRelationship ownership.
+- Accounts, notes, shared members, anchors, member placements, and relationship rows do not embed policy fields. Canonical examples use inherit policies with null values.
 - Current fronting is a Boolean on the shared member and applies across every occurrence, independently of focused anchor.
 - privacyBuckets, visibilityScopes, and access memberships are omitted from this canonical export format.
 
@@ -349,25 +343,30 @@ Relationship records live in account.relationships:
 
 {
   "relationshipId": "...",
-  "sourceAnchorId": "...",
-  "fieldId": "...",
-  "targetAnchorId": null
+  "customFieldTypeCode": 1,
+  "relationshipTypeCode": "evolving",
+  "sourceObjectType": "system",
+  "sourceObjectId": "...",
+  "targetObjectType": null,
+  "targetObjectId": null
 }
 
-- The label comes from the referenced custom field's fieldName.
-- All references resolve within the same account.
-- Each row has one label and one optional target.
-- Multiple labels use separate rows.
+- Global relationship definitions are type 1 Myself (evolving, unknown, archived) and type 2 Other (friend, sibling, associated, related). They are not account-owned custom fields and are not assigned invented identifiers.
+- Type 5 and type 6 records remain account-owned custom fields.
+- All endpoint references resolve within the same account.
+- Type 1 rows have a null target. Type 2 rows name a target.
+- Multiple Myself flags on one source use separate rows. The same flag may appear only once on that source.
 - Reverse direction requires its own row.
 - A null target is literal JSON null.
 - Display combines labels for the same source/target; append ->Target only when a target exists.
-- Relationship-label fields are referenced by relationship rows; they are not added to anchor.fieldIds merely for relationship rendering.
+- Member archival uses isArchived. Anchor archival uses a type 1 archived row.
 - Root and child graph records are omitted; nesting expresses parent/child containment.
 - When no relationship rows remain, omit the relationships collection.
+- Relationship policies live in visibilityPolicies and permissionPolicies. Inherit-only relationship policies are the current synthetic fixture scope. PluralBridge also supports unset and explicit relationship policies.
 
-When a diagram labels two Systems with the same peer type and draws no arrow, encode two directed records, one in each direction, sharing one custom field. When a diagram draws a single arrow (X --type--> Y), encode one directed record.
+When a diagram labels two Systems with the same peer type and draws no arrow, encode two directed records, one in each direction. When a diagram draws a single arrow (X --type--> Y), encode one directed record.
 
-Archived is a System lifecycle state (status archived, isArchived true). Model 8 also records an archived null-target label on Old Map. That label does not change or cascade per-object archive flags.
+Archived is a System lifecycle state (status archived, isArchived true). Model 8 also records a type 1 archived row on Old Map. That row does not change or cascade per-object archive flags. Member archival stays on isArchived.
 
 Examples 1, 2, 3, 6, and 10–12 have no relationship rows.
 

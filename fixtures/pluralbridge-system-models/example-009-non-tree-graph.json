@@ -18,11 +18,8 @@
         "displayName": "A1",
         "isArchived": false,
         "pronouns": "she/her",
-        "fieldIds": [],
         "noteIds": [
-          "note-001",
-          "note-002",
-          "note-003"
+          "note-001"
         ],
         "fronting": false
       },
@@ -33,7 +30,6 @@
         "displayName": "A2",
         "isArchived": false,
         "pronouns": "they/them",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -44,8 +40,9 @@
         "displayName": "B1",
         "isArchived": false,
         "pronouns": "she/they",
-        "fieldIds": [],
-        "noteIds": [],
+        "noteIds": [
+          "note-002"
+        ],
         "fronting": false
       },
       {
@@ -55,92 +52,41 @@
         "displayName": "C1",
         "isArchived": false,
         "pronouns": "he/they",
-        "fieldIds": [],
-        "noteIds": [],
+        "noteIds": [
+          "note-003"
+        ],
         "fronting": true
       }
     ],
     "notes": [
       {
         "noteId": "note-001",
-        "body": "Synthetic note attached to System A.",
+        "body": "Synthetic note about System A.",
         "supportsMarkdown": true,
-        "title": "System A note",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "title": "Note about System A"
       },
       {
         "noteId": "note-002",
-        "body": "Synthetic note attached to System B.",
+        "body": "Synthetic note about System B.",
         "supportsMarkdown": true,
-        "title": "System B note",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "title": "Note about System B"
       },
       {
         "noteId": "note-003",
         "body": "This example uses graph relationships: A related to B, B sibling of C, and C associated with A.",
         "supportsMarkdown": true,
-        "title": "System C graph note",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "title": "Graph relationships note"
       }
     ],
     "customFields": [
       {
         "fieldId": "custom-field-001",
-        "description": "Synthetic custom field defined in System A.",
+        "customFieldTypeCode": 6,
+        "description": "System A",
         "fieldName": "System Role",
-        "fieldType": "text",
-        "supportsMarkdown": false,
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
-      },
-      {
-        "fieldId": "custom-field-related",
-        "fieldName": "related",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
-      },
-      {
-        "fieldId": "custom-field-sibling",
-        "fieldName": "sibling",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
-      },
-      {
-        "fieldId": "custom-field-associated",
-        "fieldName": "associated",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "objectId": "system-001",
+        "objectType": "system",
+        "rank": 1
       }
     ],
     "anchors": [
@@ -149,10 +95,7 @@
         "objectType": "system",
         "color": "#8367ea",
         "description": "Graph node System A.",
-        "name": "A",
-        "fieldIds": [
-          "custom-field-001"
-        ]
+        "name": "A"
       },
       {
         "anchorId": "system-002",
@@ -181,22 +124,10 @@
         "anchorId": "system-001",
         "members": [
           {
-            "memberId": "member-001",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "memberId": "member-001"
           },
           {
-            "memberId": "member-002",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "memberId": "member-002"
           }
         ],
         "children": [
@@ -204,22 +135,10 @@
             "anchorId": "group-001",
             "members": [
               {
-                "memberId": "member-001",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "memberId": "member-001"
               },
               {
-                "memberId": "member-002",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "memberId": "member-002"
               }
             ],
             "children": []
@@ -230,13 +149,7 @@
         "anchorId": "system-002",
         "members": [
           {
-            "memberId": "member-003",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "memberId": "member-003"
           }
         ],
         "children": []
@@ -245,13 +158,7 @@
         "anchorId": "system-003",
         "members": [
           {
-            "memberId": "member-004",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "memberId": "member-004"
           }
         ],
         "children": []
@@ -260,21 +167,202 @@
     "relationships": [
       {
         "relationshipId": "relationship-004",
-        "sourceAnchorId": "system-001",
-        "fieldId": "custom-field-related",
-        "targetAnchorId": "system-002"
+        "customFieldTypeCode": 2,
+        "relationshipTypeCode": "related",
+        "sourceObjectType": "system",
+        "sourceObjectId": "system-001",
+        "targetObjectType": "system",
+        "targetObjectId": "system-002"
       },
       {
         "relationshipId": "relationship-005",
-        "sourceAnchorId": "system-002",
-        "fieldId": "custom-field-sibling",
-        "targetAnchorId": "system-003"
+        "customFieldTypeCode": 2,
+        "relationshipTypeCode": "sibling",
+        "sourceObjectType": "system",
+        "sourceObjectId": "system-002",
+        "targetObjectType": "system",
+        "targetObjectId": "system-003"
       },
       {
         "relationshipId": "relationship-006",
-        "sourceAnchorId": "system-003",
-        "fieldId": "custom-field-associated",
-        "targetAnchorId": "system-001"
+        "customFieldTypeCode": 2,
+        "relationshipTypeCode": "associated",
+        "sourceObjectType": "system",
+        "sourceObjectId": "system-003",
+        "targetObjectType": "system",
+        "targetObjectId": "system-001"
+      }
+    ],
+    "visibilityPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-003",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "group-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-001",
+        "memberId": "member-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-001",
+        "memberId": "member-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-002",
+        "memberId": "member-003",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-003",
+        "memberId": "member-004",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "otherRelationship",
+        "relationshipId": "relationship-004",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "otherRelationship",
+        "relationshipId": "relationship-005",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "otherRelationship",
+        "relationshipId": "relationship-006",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      }
+    ],
+    "permissionPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-003",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "group-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-001",
+        "memberId": "member-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-001",
+        "memberId": "member-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-002",
+        "memberId": "member-003",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-003",
+        "memberId": "member-004",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "otherRelationship",
+        "relationshipId": "relationship-004",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "otherRelationship",
+        "relationshipId": "relationship-005",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "otherRelationship",
+        "relationshipId": "relationship-006",
+        "permissionMode": "inherit",
+        "permissionCode": null
       }
     ],
     "frontHistory": [

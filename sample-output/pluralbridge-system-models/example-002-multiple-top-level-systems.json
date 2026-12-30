@@ -18,10 +18,7 @@
         "displayName": "A",
         "isArchived": false,
         "pronouns": "she/her",
-        "fieldIds": [],
-        "noteIds": [
-          "note-001"
-        ],
+        "noteIds": [],
         "fronting": false
       },
       {
@@ -31,7 +28,6 @@
         "displayName": "B",
         "isArchived": false,
         "pronouns": "they/them",
-        "fieldIds": [],
         "noteIds": [],
         "fronting": false
       },
@@ -42,8 +38,9 @@
         "displayName": "C",
         "isArchived": false,
         "pronouns": "she/they",
-        "fieldIds": [],
-        "noteIds": [],
+        "noteIds": [
+          "note-001"
+        ],
         "fronting": false
       }
     ],
@@ -52,41 +49,27 @@
         "noteId": "note-001",
         "body": "The Observatory is a separate top-level System. It has no parent System and does not own The Harbor.",
         "supportsMarkdown": true,
-        "title": "Observatory orientation note",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "title": "Observatory orientation note"
       }
     ],
     "customFields": [
       {
         "fieldId": "custom-field-001",
-        "description": "Synthetic custom field scoped to The Harbor.",
+        "customFieldTypeCode": 6,
+        "description": "Harbor",
         "fieldName": "Harbor Role",
-        "fieldType": "text",
-        "supportsMarkdown": false,
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "objectId": "system-001",
+        "objectType": "system",
+        "rank": 1
       },
       {
         "fieldId": "custom-field-002",
-        "description": "Synthetic custom field scoped to The Observatory.",
+        "customFieldTypeCode": 6,
+        "description": "Observatory",
         "fieldName": "Observatory Role",
-        "fieldType": "text",
-        "supportsMarkdown": false,
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "objectId": "system-002",
+        "objectType": "system",
+        "rank": 1
       }
     ],
     "anchors": [
@@ -95,20 +78,14 @@
         "objectType": "system",
         "color": "#8367ea",
         "description": "Primary root-level System.",
-        "name": "The Harbor",
-        "fieldIds": [
-          "custom-field-001"
-        ]
+        "name": "The Harbor"
       },
       {
         "anchorId": "system-002",
         "objectType": "system",
         "color": "#4f8fcf",
         "description": "Second root-level System. Neither root owns the other.",
-        "name": "The Observatory",
-        "fieldIds": [
-          "custom-field-002"
-        ]
+        "name": "The Observatory"
       },
       {
         "anchorId": "group-001",
@@ -123,22 +100,10 @@
         "anchorId": "system-001",
         "members": [
           {
-            "memberId": "member-001",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "memberId": "member-001"
           },
           {
-            "memberId": "member-002",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "memberId": "member-002"
           }
         ],
         "children": [
@@ -146,22 +111,10 @@
             "anchorId": "group-001",
             "members": [
               {
-                "memberId": "member-001",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "memberId": "member-001"
               },
               {
-                "memberId": "member-002",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "memberId": "member-002"
               }
             ],
             "children": []
@@ -172,16 +125,120 @@
         "anchorId": "system-002",
         "members": [
           {
-            "memberId": "member-003",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "memberId": "member-003"
           }
         ],
         "children": []
+      }
+    ],
+    "visibilityPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "group-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-001",
+        "memberId": "member-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-001",
+        "memberId": "member-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-002",
+        "memberId": "member-003",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      }
+    ],
+    "permissionPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "system-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "group-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-001",
+        "memberId": "member-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-001",
+        "memberId": "member-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "system-002",
+        "memberId": "member-003",
+        "permissionMode": "inherit",
+        "permissionCode": null
       }
     ],
     "frontHistory": [

@@ -1,0 +1,24 @@
+{
+  "files": [
+    {
+      "filename": "notes/1.json",
+      "member_id": "synthetic-member-0001",
+      "note_count": 1
+    },
+    {
+      "filename": "notes/2.json",
+      "member_id": "synthetic-member-0002",
+      "note_count": 1
+    },
+    {
+      "filename": "notes/3.json",
+      "member_id": "synthetic-member-0001",
+      "note_count": 1
+    },
+    {
+      "filename": "notes/4.json",
+      "member_id": "synthetic-member-0001",
+      "note_count": 1
+    }
+  ]
+}

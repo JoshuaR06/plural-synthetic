@@ -4,15 +4,18 @@
 Each of the twelve canonical configurations is a compact Python spec
 (`spec_001` … `spec_012`). `assemble` expands a spec into one hierarchical
 account: shared members/notes/fields/anchors, a containment `tree`, optional
-field-based `relationships`, and optional `frontHistory`.
+global-definition `relationships`, independent `visibilityPolicies` and
+`permissionPolicies` collections, and optional `frontHistory`.
 
 Spec tuples such as `system_links`, `system_placements`, `group_memberships`,
 and `account_placements` are generation input. They are not copied into the
 serialized JSON. The tree is nesting; graph relationships are a separate
-account-level collection whose labels come from custom fields.
+account-level collection that references global type 1 and type 2 definitions.
+Visibility and permission values live in two independent account-level
+collections keyed by policyScope.
 
 This is generation, not JSON embedding: anchors, tree nodes, identifier
-references, inherit settings, and member-wide fronting are created
+references, inherit policies, and member-wide fronting are created
 programmatically from the topology. Aurora/Simply Plural emission lives in
 generate.py and must not be mixed with this schema. Feed imports do not call
 assemble. gen-pluralbridge.render_import_model builds their account directly.
@@ -22,7 +25,22 @@ from collections import OrderedDict, defaultdict
 EXPORT_VERSION = "0.1-draft"
 EXPORT_KIND = "self-contained-pluralbridge-example"
 SOURCE_GENERATOR = "plural-synthetic"
-NOTE_ASSIGNEE = "member-001"  # every noteId in an example is assigned to this shared member
+# noteId -> memberId. Each note has one member owner. Notes stay in account.notes.
+# Example 012 has no notes. Anchors do not own notes.
+NOTE_OWNERS = {
+    "example-001": {"note-001": "member-001"},
+    "example-002": {"note-001": "member-003"},
+    "example-003": {"note-001": "member-001", "note-002": "member-003"},
+    "example-004": {"note-001": "member-001", "note-002": "member-003"},
+    "example-005": {"note-001": "member-001", "note-002": "member-003"},
+    "example-006": {"note-001": "member-001", "note-002": "member-004"},
+    "example-007": {"note-001": "member-001", "note-002": "member-003"},
+    "example-008": {"note-001": "member-001", "note-002": "member-003"},
+    "example-009": {"note-001": "member-001", "note-002": "member-003", "note-003": "member-004"},
+    "example-010": {"note-001": "member-001"},
+    "example-011": {"note-001": "member-001"},
+    "example-012": {},
+}
 
 # Roles that describe topology structure. Any other linkRole becomes a tag on
 # the corresponding serialized record (member occurrence, group, note, or front).
@@ -40,6 +58,7 @@ REQUIRED_TOP_LEVEL = ("account", "audit", "pluralBridgeExport", "provenance")
 REQUIRED_ACCOUNT_FIELDS = (
     "accountId", "displayName", "email", "status", "username",
     "members", "anchors", "tree",
+    "visibilityPolicies", "permissionPolicies",
 )
 OPTIONAL_ACCOUNT_ARRAYS = (
     "notes", "customFields", "relationships", "frontHistory",
@@ -50,9 +69,50 @@ REMOVED_ACCOUNT_COLLECTIONS = (
 )
 ACCOUNT_COLLECTION_ORDER = (
     "members", "notes", "customFields",
-    "anchors", "tree", "relationships", "frontHistory",
+    "anchors", "tree", "relationships",
+    "visibilityPolicies", "permissionPolicies",
+    "frontHistory",
 )
-INHERIT_SETTING = {"mode": "inherit"}
+POLICY_COLLECTIONS = ("visibilityPolicies", "permissionPolicies")
+POLICY_SCOPES = (
+    "anchor", "memberPlacement", "myselfRelationship", "otherRelationship",
+)
+VISIBILITY_VALUE_KEYS = ("visibilityMode", "visibilityTypeId")
+PERMISSION_VALUE_KEYS = ("permissionMode", "permissionCode")
+POLICY_OWNER_KEYS = {
+    "anchor": ("anchorId",),
+    "memberPlacement": ("anchorId", "memberId"),
+    "myselfRelationship": ("sourceObjectType", "sourceObjectId"),
+    "otherRelationship": ("relationshipId",),
+}
+# PluralBridge API policy contract. Unset and inherit require null values.
+# Explicit visibility accepts catalog IDs 1, 2, 3, 5, 6, 7, 8, 9.
+# ID 4 Selected people remains reserved. Type 3 and type 4 definitions stay
+# global; this format does not serialize those catalog rows or invent IDs.
+POLICY_KEYS = (
+    "visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode",
+)
+POLICY_MODES = ("unset", "inherit", "explicit")
+VISIBILITY_CATALOG = {
+    1: ("ONLY_YOU", "Only you"),
+    2: ("TRUSTED_FRIENDS", "Trusted friends"),
+    3: ("ALL_FRIENDS", "All friends"),
+    4: ("SELECTED_PEOPLE", "Selected people"),
+    5: ("THERAPISTS", "Therapists"),
+    6: ("PHYSICIANS", "Physicians"),
+    7: ("FAMILY_MEMBERS", "Family members"),
+    8: ("PARTNERS", "Partners"),
+    9: ("CAREGIVERS", "Caregivers"),
+}
+EXPLICIT_VISIBILITY_TYPE_IDS = (1, 2, 3, 5, 6, 7, 8, 9)
+PERMISSION_CODES = ("viewer", "editor", "manager", "owner")
+INHERIT_POLICY = {
+    "visibilityMode": "inherit",
+    "visibilityTypeId": None,
+    "permissionMode": "inherit",
+    "permissionCode": None,
+}
+LEGACY_POLICY_KEYS = ("visibility", "permissions", "mode", "value")
 # First account property on every canonical example. Feed imports do not use this.
 CANONICAL_AVATAR_CONFIG = {
     "avatar-width": 64,
@@ -60,6 +120,54 @@ CANONICAL_AVATAR_CONFIG = {
     "avatar": "solid",
 }
 ANCHOR_ID_FIELDS = {"system": "systemId", "group": "groupId", "place": "placeId"}
+
+# PluralBridge custom-field type codes. Only 5 and 6 have canonical owners in this format.
+CUSTOM_FIELD_TYPE_CODES = {
+    1: "Relationship (Myself)",
+    2: "Relationship (Other)",
+    3: "Visibility",
+    4: "Permissions",
+    5: "Member",
+    6: "Anchor",
+    7: "Custom",
+}
+# Type code -> object types that may own a field of that type.
+CUSTOM_FIELD_OWNER_TYPES = {5: ("member",), 6: tuple(ANCHOR_ID_FIELDS)}
+CUSTOM_FIELD_OWNERSHIP_KEYS = ("customFieldTypeCode", "objectId", "objectType")
+# Type 5 and type 6 owned records. Generation emits this key order; validation ignores order.
+OWNED_FIELD_KEYS = (
+    "fieldId", "customFieldTypeCode", "description", "fieldName",
+    "objectId", "objectType", "rank",
+)
+OWNED_FIELD_LEGACY_KEYS = ("fieldType", "supportsMarkdown", "visibility", "permissions")
+OWNED_FIELD_NAME_MAX = 510
+OWNED_FIELD_RANK_MAX = 2147483647
+# Tabs are invalid in names. These line breaks are invalid in names and in values.
+OWNED_FIELD_LINE_BREAKS = ("\r", "\n", "\u0085", "\u2028", "\u2029")
+OWNED_FIELD_TYPE_CODES = (5, 6)
+# Global relationship definitions. Unscoped: no account owner and no invented ids.
+RELATIONSHIP_DEFINITIONS = {
+    1: {
+        "evolving": "Evolving",
+        "unknown": "Unknown",
+        "archived": "Archived",
+    },
+    2: {
+        "friend": "Friend",
+        "sibling": "Sibling",
+        "associated": "Associated",
+        "related": "Related",
+    },
+}
+RELATIONSHIP_TYPE_CODES = (1, 2)
+RELATIONSHIP_ENDPOINT_TYPES = ("member", "system", "group", "place")
+RELATIONSHIP_ANCHOR_TYPES = tuple(ANCHOR_ID_FIELDS)
+# Generation emits this key order; validation ignores order.
+RELATIONSHIP_KEYS = (
+    "relationshipId", "customFieldTypeCode", "relationshipTypeCode",
+    "sourceObjectType", "sourceObjectId", "targetObjectType", "targetObjectId",
+)
+FEED_RELATIONSHIP_KEYS = ("sourceAnchorId", "fieldId", "targetAnchorId")
 
 FIXED_AUDIT = {"createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z"}
 # Both stamps are this constant. assemble does not read the clock.
@@ -130,28 +238,113 @@ def front_rec(front_id, member_ids, started, ended, live, status, archived=None)
     return rec
 
 
-def field_rec(field_id, name, description):
-    """Payload-bearing field. Uses customFieldId until _shape_custom_field normalizes to fieldId."""
+def _utf16_units(text):
+    """UTF-16 code units, matching SQL Server nvarchar length."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def _has_line_break(text):
+    return any(mark in text for mark in OWNED_FIELD_LINE_BREAKS)
+
+
+def owned_field_error(name, value):
+    """Stored-record rules for a type 5 or type 6 name and value. Returns an error or None.
+
+    The stored name must already be trimmed of surrounding spaces. Tabs and
+    prohibited line breaks are invalid in names. Values may be null, empty, or
+    contain tabs; prohibited line breaks are invalid in values.
+    """
+    if not isinstance(name, str):
+        return "fieldName must be a string"
+    if name != name.strip(" "):
+        return "fieldName must already be trimmed"
+    if name == "":
+        return "fieldName must be non-blank"
+    if _utf16_units(name) > OWNED_FIELD_NAME_MAX:
+        return f"fieldName exceeds {OWNED_FIELD_NAME_MAX} UTF-16 units"
+    if "\t" in name:
+        return "fieldName must not contain a tab"
+    if _has_line_break(name):
+        return "fieldName must not contain a line break"
+    if value is not None and not isinstance(value, str):
+        return "description must be null or a string"
+    if isinstance(value, str) and _has_line_break(value):
+        return "description must not contain a line break"
+    return None
+
+
+def owned_rank_error(rank):
+    """Stored rank may be null. A non-null rank is an integer from 1 to 2147483647."""
+    if rank is None:
+        return None
+    if type(rank) is not int or rank < 1 or rank > OWNED_FIELD_RANK_MAX:
+        return "rank must be null or an integer from 1 to 2147483647"
+    return None
+
+
+def owned_field_rec(field_id, object_type, object_id, name, value, rank):
+    """Type 5 or type 6 owned field. Surrounding spaces on the input name are trimmed.
+
+    Tabs and prohibited line breaks in the input name are rejected and are not
+    trimmed away. Generated ranks are positive integers; assemble checks 1..n
+    per owner pair (objectType, objectId). Type 7 remains reserved.
+    """
+    codes = [code for code, types in CUSTOM_FIELD_OWNER_TYPES.items() if object_type in types]
+    assert codes, f"custom field {field_id}: invalid owner type {object_type!r}"
+    assert isinstance(name, str), f"custom field {field_id}: fieldName must be a string"
+    trimmed = name.strip(" ")
+    error = owned_field_error(trimmed, value)
+    assert error is None, f"custom field {field_id}: {error}"
+    rank_error = owned_rank_error(rank)
+    assert rank_error is None and rank is not None, (
+        f"custom field {field_id}: generated rank must be a positive integer")
     return {
         "customFieldId": field_id,
-        "fieldName": name,
-        "fieldType": "text",
-        "description": description,
-        "supportsMarkdown": False,
+        "customFieldTypeCode": codes[0],
+        "description": value,
+        "fieldName": trimmed,
+        "objectId": object_id,
+        "objectType": object_type,
+        "rank": rank,
     }
 
 
-def relationship_field_rec(field_id, field_name):
-    """Account-owned label field referenced by relationship rows.
+def member_field_rec(field_id, member_id, name, value, rank):
+    """Type 5 Member field. Delegates to owned_field_rec."""
+    return owned_field_rec(field_id, "member", member_id, name, value, rank)
 
-    These ids must not be copied onto `anchor.fieldIds` merely to display a
-    relationship label. `field_rec` is the unrelated payload-bearing field.
-    """
+
+def anchor_field_rec(field_id, object_type, object_id, name, value, rank):
+    """Type 6 Anchor field. object_type is system, group, or place."""
+    assert object_type != "member", (
+        f"custom field {field_id}: Member fields use member_field_rec")
+    return owned_field_rec(field_id, object_type, object_id, name, value, rank)
+
+
+def myself_relationship_rec(relationship_id, type_code, object_type, object_id):
+    """Type 1 Myself row. Target keys are JSON null."""
     return {
-        "fieldId": field_id,
-        "fieldName": field_name,
-        "visibility": {"mode": "inherit"},
-        "permissions": {"mode": "inherit"},
+        "relationshipId": relationship_id,
+        "customFieldTypeCode": 1,
+        "relationshipTypeCode": type_code,
+        "sourceObjectType": object_type,
+        "sourceObjectId": object_id,
+        "targetObjectType": None,
+        "targetObjectId": None,
+    }
+
+
+def other_relationship_rec(
+        relationship_id, type_code, source_type, source_id, target_type, target_id):
+    """Type 2 Other row. Source and target are both required."""
+    return {
+        "relationshipId": relationship_id,
+        "customFieldTypeCode": 2,
+        "relationshipTypeCode": type_code,
+        "sourceObjectType": source_type,
+        "sourceObjectId": source_id,
+        "targetObjectType": target_type,
+        "targetObjectId": target_id,
     }
 
 
@@ -177,16 +370,158 @@ def scope_rec(scope_id, member_ids, name="Private"):
     }
 
 
-def _ensure_inherit_settings(rec):
-    """Add approved inherit visibility/permissions without overwriting explicit values.
+def inherit_policy():
+    """Return a fresh inherit policy. Callers must not share the constant dict."""
+    return dict(INHERIT_POLICY)
 
-    Applied to notes, custom fields, and tree occurrences. Shared members do not
-    receive these keys; do not derive them from the omitted privacy collections.
+
+def policy_fields(rec):
+    """The four API policy fields from a record, or inherit defaults when omitted."""
+    if all(key not in rec for key in POLICY_KEYS):
+        return inherit_policy()
+    return {key: rec.get(key) for key in POLICY_KEYS}
+
+
+def apply_policy(rec, policy=None):
+    """Write the four policy fields onto rec. Omitted policy becomes inherit."""
+    values = inherit_policy() if policy is None else policy
+    for key in POLICY_KEYS:
+        rec[key] = values[key]
+    return rec
+
+
+def policy_error(rec, where):
+    """Return an error string when rec does not match the PluralBridge policy contract."""
+    missing = [key for key in POLICY_KEYS if key not in rec]
+    if missing:
+        return f"{where} missing {', '.join(missing)}"
+    for key in LEGACY_POLICY_KEYS:
+        if key in rec:
+            return f"{where} must not carry legacy {key}"
+    visibility_mode = rec["visibilityMode"]
+    visibility_type_id = rec["visibilityTypeId"]
+    permission_mode = rec["permissionMode"]
+    permission_code = rec["permissionCode"]
+    if visibility_mode not in POLICY_MODES:
+        return f"{where} visibilityMode must be unset, inherit, or explicit"
+    if permission_mode not in POLICY_MODES:
+        return f"{where} permissionMode must be unset, inherit, or explicit"
+    if visibility_mode in ("unset", "inherit"):
+        if visibility_type_id is not None:
+            return f"{where} {visibility_mode} visibility requires a null visibilityTypeId"
+    elif type(visibility_type_id) is not int or visibility_type_id not in EXPLICIT_VISIBILITY_TYPE_IDS:
+        return (
+            f"{where} explicit visibility requires type 1, 2, 3, 5, 6, 7, 8, or 9"
+        )
+    if permission_mode in ("unset", "inherit"):
+        if permission_code is not None:
+            return f"{where} {permission_mode} permission requires a null permissionCode"
+    elif permission_code not in PERMISSION_CODES:
+        return f"{where} explicit permission requires viewer, editor, manager, or owner"
+    return None
+
+
+def visibility_fields(policy):
+    """The two visibility values from a combined or visibility policy record."""
+    return {
+        "visibilityMode": policy["visibilityMode"],
+        "visibilityTypeId": policy["visibilityTypeId"],
+    }
+
+
+def permission_fields(policy):
+    """The two permission values from a combined or permission policy record."""
+    return {
+        "permissionMode": policy["permissionMode"],
+        "permissionCode": policy["permissionCode"],
+    }
+
+
+def visibility_error(rec, where):
+    """Return an error string when visibility mode and type ID are inconsistent."""
+    probe = inherit_policy()
+    probe.update({key: rec.get(key) for key in VISIBILITY_VALUE_KEYS})
+    return policy_error(probe, where)
+
+
+def permission_error(rec, where):
+    """Return an error string when permission mode and code are inconsistent."""
+    probe = inherit_policy()
+    probe.update({key: rec.get(key) for key in PERMISSION_VALUE_KEYS})
+    return policy_error(probe, where)
+
+
+def policy_owner_key(rec):
+    """Stable owner identity for one visibility or permission policy record."""
+    scope = rec.get("policyScope")
+    keys = POLICY_OWNER_KEYS.get(scope)
+    if keys is None:
+        return None
+    return (scope,) + tuple(rec.get(key) for key in keys)
+
+
+def _policy_owner_record(scope, **owner):
+    rec = {"policyScope": scope}
+    rec.update(owner)
+    return rec
+
+
+def emit_policy_collections(anchors, tree, relationships, owner_policies):
+    """Build deterministic visibility and permission collections from owner policies.
+
+    Order is anchors, then tree placements, then Myself sources in first-seen
+    type 1 order, then Other rows. Missing owners default to inherit.
     """
-    if "visibility" not in rec:
-        rec["visibility"] = dict(INHERIT_SETTING)
-    if "permissions" not in rec:
-        rec["permissions"] = dict(INHERIT_SETTING)
+    visibility = []
+    permission = []
+
+    def add(owner):
+        policy = owner_policies.get(policy_owner_key(owner), inherit_policy())
+        vis = dict(owner)
+        vis.update(visibility_fields(policy))
+        perm = dict(owner)
+        perm.update(permission_fields(policy))
+        visibility.append(vis)
+        permission.append(perm)
+
+    for anchor in anchors:
+        add(_policy_owner_record("anchor", anchorId=anchor["anchorId"]))
+    seen_placements = set()
+    for node in walk_tree(tree):
+        for occ in node.get("members") or []:
+            pair = (node["anchorId"], occ["memberId"])
+            assert pair not in seen_placements, (
+                f"duplicate member placement {occ['memberId']} under {node['anchorId']}")
+            seen_placements.add(pair)
+            add(_policy_owner_record(
+                "memberPlacement", anchorId=node["anchorId"], memberId=occ["memberId"]))
+    seen_myself = set()
+    for rec in relationships:
+        if rec.get("customFieldTypeCode") == 1:
+            source = (rec["sourceObjectType"], rec["sourceObjectId"])
+            if source in seen_myself:
+                continue
+            seen_myself.add(source)
+            add(_policy_owner_record(
+                "myselfRelationship",
+                sourceObjectType=source[0],
+                sourceObjectId=source[1],
+            ))
+        elif rec.get("customFieldTypeCode") == 2:
+            add(_policy_owner_record(
+                "otherRelationship", relationshipId=rec["relationshipId"]))
+    return visibility, permission
+
+
+def _ensure_policy(rec):
+    """Add inherit policy fields without overwriting a supplied policy.
+
+    Used for combined generation input. Serialized owners do not keep these keys.
+    """
+    if all(key not in rec for key in POLICY_KEYS):
+        apply_policy(rec)
+    error = policy_error(rec, "policy")
+    assert error is None, error
     return rec
 
 
@@ -235,15 +570,20 @@ def _placements(spec):
     return rows
 
 
-def _shape_anchor(rec, object_type, field_ids=None, tags=None, note_ids=None):
-    """Shared account.anchors[] record. Empty fieldIds, noteIds, and tags are omitted."""
+def _shape_anchor(rec, object_type, tags=None, note_ids=None):
+    """Shared account.anchors[] record. Empty noteIds and tags are omitted.
+
+    Custom fields name their owner on the field record. Anchors do not carry fieldIds.
+    Feed imports may still record noteIds on the anchor that cited the note.
+    """
     id_field = ANCHOR_ID_FIELDS[object_type]
-    payload = {k: v for k, v in rec.items() if k != id_field}
+    payload = {
+        k: v for k, v in rec.items()
+        if k != id_field and k not in POLICY_KEYS and k not in LEGACY_POLICY_KEYS
+    }
     out = {"anchorId": rec[id_field], "objectType": object_type}
     for key in sorted(payload):
         out[key] = payload[key]
-    if field_ids:
-        out["fieldIds"] = list(field_ids)
     if note_ids:
         out["noteIds"] = list(note_ids)
     if tags:
@@ -251,41 +591,75 @@ def _shape_anchor(rec, object_type, field_ids=None, tags=None, note_ids=None):
     return out
 
 
-def _shape_member(rec, field_ids, note_ids, fronting):
-    """Shared account.members[] payload. Fronting is member-wide, never copied onto tree occurrences."""
+def _shape_member(rec, note_ids, fronting):
+    """Shared account.members[] payload. Fronting is member-wide, never copied onto tree occurrences.
+
+    Custom fields name their owner on the field record. Members do not carry fieldIds.
+    """
     shaped = _id_first(rec, "memberId")
-    shaped["fieldIds"] = list(field_ids)
     shaped["noteIds"] = list(note_ids)
     shaped["fronting"] = fronting
     return shaped
 
 
 def _member_occ(member_id, tags=None):
-    """Tree occurrence of a shared member. Settings belong here; identity stays on account.members."""
+    """Tree occurrence of a shared member. Policies live in the account collections."""
     occ = {"memberId": member_id}
     if tags:
         occ["tags"] = list(tags)
-    return _ensure_inherit_settings(occ)
+    return occ
 
 
-def _shape_relationship(rel, index):
-    """One directed row. Label is customFields.fieldName for fieldId; targetAnchorId may be JSON null."""
+def _canonical_relationship_policy(rel, relationship_id):
+    """Default omitted policies to inherit. Accept any valid PluralBridge policy."""
+    for key in LEGACY_POLICY_KEYS:
+        assert key not in rel, (
+            f"relationship {relationship_id}: legacy {key} is not allowed")
+    policy = policy_fields(rel)
+    probe = dict(policy)
+    error = policy_error(probe, f"relationship {relationship_id}")
+    assert error is None, error
+    return policy
+
+
+def _shape_canonical_relationship(rel, index):
+    """Canonical type 1 or type 2 row. Omitted policies become inherit."""
+    relationship_id = rel.get("relationshipId", f"relationship-{index:03d}")
     rec = {
-        "relationshipId": rel.get("relationshipId", f"relationship-{index:03d}"),
-        "sourceAnchorId": rel["sourceAnchorId"],
-        "fieldId": rel["fieldId"],
-        "targetAnchorId": rel.get("targetAnchorId"),
+        "relationshipId": relationship_id,
+        "customFieldTypeCode": rel["customFieldTypeCode"],
+        "relationshipTypeCode": rel["relationshipTypeCode"],
+        "sourceObjectType": rel["sourceObjectType"],
+        "sourceObjectId": rel["sourceObjectId"],
+        "targetObjectType": rel.get("targetObjectType"),
+        "targetObjectId": rel.get("targetObjectId"),
     }
+    _canonical_relationship_policy(rel, relationship_id)
+    extra = [
+        key for key in rel
+        if key not in RELATIONSHIP_KEYS and key not in POLICY_KEYS
+    ]
+    assert not extra, (
+        f"relationship {rec['relationshipId']}: unexpected properties {extra}")
     return rec
 
 
 def _shape_custom_field(rec):
-    """Normalize field_rec (customFieldId) and relationship_field_rec (fieldId) to one shape."""
+    """Normalize field records to the serialized shape.
+
+    Type 5 and type 6 owned fields emit OWNED_FIELD_KEYS and no inherit settings.
+    Unexpected owned-field properties are rejected before serialization.
+    """
     payload = dict(rec)
     if "customFieldId" in payload:
         payload["fieldId"] = payload.pop("customFieldId")
-    shaped = _id_first(payload, "fieldId", extra_last=("visibility", "permissions"))
-    return _ensure_inherit_settings(shaped)
+    code = payload.get("customFieldTypeCode")
+    assert code in OWNED_FIELD_TYPE_CODES, (
+        f"custom field {payload.get('fieldId')}: unsupported customFieldTypeCode {code!r}")
+    extra = [key for key in payload if key not in OWNED_FIELD_KEYS]
+    assert not extra, (
+        f"custom field {payload.get('fieldId')}: unexpected type {code} properties {extra}")
+    return {key: payload[key] for key in OWNED_FIELD_KEYS}
 
 
 def _shape_membership(system_id, index, override):
@@ -328,13 +702,14 @@ def assemble(spec):
     Member order on a System comes from `system_links` of type member.
     Group/place occurrence order comes from ranked membership tuples.
     Tree shape comes from placements: account-parented rows are roots; otherwise
-    unplaced systems become top-level roots. Custom fields listed as
-    defined-in-system are the only fields copied onto `anchor.fieldIds`.
+    unplaced systems become top-level roots. Custom-field ownership comes only
+    from each field record's objectType and objectId, never from links or placements.
 
-    Shared members currently receive empty fieldIds. All notes in a spec are
-    assigned to NOTE_ASSIGNEE. Fronting is derived from current front-history
+    Note ownership is
+    NOTE_OWNERS: each noteId is listed on exactly one member. Fronting is derived from current front-history
     events unless `explicit_fronting` is present (Example 12). Empty optional
-    collections are omitted; members, anchors, and tree are always emitted.
+    collections are omitted; members, anchors, tree, visibilityPolicies, and
+    permissionPolicies are always emitted.
     """
     account_rec = spec["account"]
     systems = list(spec.get("systems", []))
@@ -345,7 +720,18 @@ def assemble(spec):
     front_history = list(spec.get("front_history", []))
     system_links = list(spec.get("system_links", []))
 
-    field_ids_by_anchor = defaultdict(list)
+    ranks_by_owner = defaultdict(list)
+    for rec in fields:
+        if rec.get("customFieldTypeCode") in OWNED_FIELD_TYPE_CODES:
+            ranks_by_owner[(rec["objectType"], rec["objectId"])].append(rec.get("rank"))
+    for owner, ranks in ranks_by_owner.items():
+        expected = list(range(1, len(ranks) + 1))
+        assert ranks == expected, (
+            f"{spec['example_id']}: owner {owner[0]} {owner[1]} generated ranks {ranks} != {expected}")
+
+    for _owner, object_type, object_id, _role in system_links + list(spec.get("account_links", [])):
+        assert object_type != "customField", (
+            f"{spec['example_id']}: custom field {object_id} ownership belongs on the field record")
     tags_by_group = defaultdict(list)
     tags_by_note = defaultdict(list)
     tags_by_front = defaultdict(list)
@@ -353,8 +739,6 @@ def assemble(spec):
     system_member_order = defaultdict(list)
     # account_links, if present on a spec, are unused; tree roots come from placements.
     for owner_id, object_type, object_id, link_role in system_links:
-        if object_type == "customField" and link_role == "defined-in-system":
-            field_ids_by_anchor[owner_id].append(object_id)
         tag = _tag_for_role(link_role)
         if object_type == "member":
             if object_id not in system_member_order[owner_id]:
@@ -407,11 +791,7 @@ def assemble(spec):
 
     anchors = []
     for rec in systems:
-        anchors.append(_shape_anchor(
-            rec, "system",
-            field_ids=field_ids_by_anchor.get(rec["systemId"]),
-            tags=None,
-        ))
+        anchors.append(_shape_anchor(rec, "system"))
     for rec in groups:
         anchors.append(_shape_anchor(
             rec, "group",
@@ -422,24 +802,34 @@ def assemble(spec):
 
     explicit_fronting = spec.get("explicit_fronting")
     derived_fronting = _current_fronting_ids(front_history)
+    example_id = spec["example_id"]
+    owners = NOTE_OWNERS[example_id]
     note_ids = [rec["noteId"] for rec in notes]
+    assert set(owners) == set(note_ids), f"{example_id}: note owners {sorted(owners)} != notes {note_ids}"
+    assert len(owners) == len(note_ids), f"{example_id}: duplicate note id"
+    member_ids = [rec["memberId"] for rec in spec.get("members", [])]
+    for nid, owner in owners.items():
+        assert owner in member_ids, f"{example_id}: note {nid} owner {owner} is not a member"
+    notes_by_member = {mid: [] for mid in member_ids}
+    for nid in note_ids:
+        notes_by_member[owners[nid]].append(nid)
     shared_members = []
     for rec in spec.get("members", []):
         mid = rec["memberId"]
         if explicit_fronting is not None:
             # Presence of the map is the override. Every member must be listed, including False.
-            assert mid in explicit_fronting, f"{spec['example_id']}: explicit_fronting missing {mid}"
+            assert mid in explicit_fronting, f"{example_id}: explicit_fronting missing {mid}"
             fronting = explicit_fronting[mid]
         else:
             fronting = mid in derived_fronting
-        assigned_notes = note_ids if mid == NOTE_ASSIGNEE else []
-        # Shared members keep empty fieldIds; inherit settings are not applied here.
-        shared_members.append(_shape_member(rec, [], assigned_notes, fronting))
+        # Policies belong on placements, not on shared members.
+        shared_members.append(_shape_member(rec, notes_by_member[mid], fronting))
 
     shaped_notes = []
     for rec in notes:
-        shaped = _id_first(rec, "noteId", extra_last=("visibility", "permissions"))
-        _ensure_inherit_settings(shaped)
+        shaped = _id_first(rec, "noteId")
+        for key in POLICY_KEYS + LEGACY_POLICY_KEYS:
+            assert key not in shaped, f"{example_id}: note {rec['noteId']} must not carry {key}"
         if tags_by_note.get(rec["noteId"]):
             shaped["tags"] = list(tags_by_note[rec["noteId"]])
         shaped_notes.append(shaped)
@@ -454,8 +844,33 @@ def assemble(spec):
         shaped_fronts.append(shaped)
 
     relationships = [
-        _shape_relationship(rel, i) for i, rel in enumerate(spec.get("relationships", []), 1)
+        _shape_canonical_relationship(rel, i)
+        for i, rel in enumerate(spec.get("relationships", []), 1)
     ]
+
+    owner_policies = {}
+    for rec, shaped in zip(systems + groups + places, anchors):
+        policy = policy_fields(rec)
+        error = policy_error(policy, f"{example_id}: anchor {shaped['anchorId']}")
+        assert error is None, error
+        owner_policies[("anchor", shaped["anchorId"])] = policy
+    for node in walk_tree(tree):
+        for occ in node.get("members") or []:
+            owner_policies[("memberPlacement", node["anchorId"], occ["memberId"])] = inherit_policy()
+    myself_policies = {}
+    for rel, shaped in zip(spec.get("relationships", []), relationships):
+        policy = _canonical_relationship_policy(rel, shaped["relationshipId"])
+        if shaped["customFieldTypeCode"] == 1:
+            source = (shaped["sourceObjectType"], shaped["sourceObjectId"])
+            previous = myself_policies.get(source)
+            assert previous is None or previous == policy, (
+                f"{example_id}: Myself policies on {source[0]} {source[1]} must be shared")
+            myself_policies[source] = policy
+            owner_policies[("myselfRelationship", source[0], source[1])] = policy
+        else:
+            owner_policies[("otherRelationship", shaped["relationshipId"])] = policy
+    visibility_policies, permission_policies = emit_policy_collections(
+        anchors, tree, relationships, owner_policies)
 
     account_obj = {
         "config": dict(CANONICAL_AVATAR_CONFIG),
@@ -472,11 +887,16 @@ def assemble(spec):
         "anchors": anchors,
         "tree": tree,
         "relationships": relationships,
+        "visibilityPolicies": visibility_policies,
+        "permissionPolicies": permission_policies,
         "frontHistory": shaped_fronts,
     }
     # Omit empty optional arrays. privacyBuckets/visibilityScopes/memberships are never copied.
     for key in ACCOUNT_COLLECTION_ORDER:
-        if key in ("members", "anchors", "tree") or collections[key]:
+        if key in (
+            "members", "anchors", "tree",
+            "visibilityPolicies", "permissionPolicies",
+        ) or collections[key]:
             account_obj[key] = collections[key]
 
     header = {
@@ -540,7 +960,6 @@ def spec_001():
             (harbor, "note", "note-001", "scoped-to-system"),
             (harbor, "frontHistory", "front-001", "fronting-context"),
             (harbor, "frontHistory", "front-002", "fronting-context"),
-            (harbor, "customField", "custom-field-001", "defined-in-system"),
             (harbor, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (harbor, "visibilityScope", "visibility-scope-001", "defined-in-system"),
         ],
@@ -549,15 +968,21 @@ def spec_001():
             (harbor, "group", "group-002", "system", harbor, 2),
             (harbor, "group", "group-003", "group", "group-002", 1),
         ],
-        "notes": [note_rec("note-001", "System note",
-                           "Synthetic note attached to the single System context.")],
+        "notes": [note_rec("note-001", "Harbor note",
+                           "Synthetic note about the single System context.")],
         "front_history": [
             front_rec("front-001", ["member-001"], "2026-01-01T12:00:00Z",
                       "2026-01-01T13:00:00Z", False, None),
             front_rec("front-002", ["member-001", "member-002"], "2026-01-01T13:00:00Z",
                       None, True, "co-fronting"),
         ],
-        "custom_fields": [field_rec("custom-field-001", "System Role", "Synthetic custom field example.")],
+        "custom_fields": [
+            anchor_field_rec("custom-field-001", "system", harbor, "System Role", "Harbor", 1),
+            # Member A occurs under three anchors and owns these three field records once each.
+            member_field_rec("custom-field-002", "member-001", "Member Role", "Host", 1),
+            member_field_rec("custom-field-003", "member-001", "Member Role", None, 2),
+            member_field_rec("custom-field-004", "member-001", "Favorite color", "Blue", 3),
+        ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted", "Synthetic privacy bucket.")],
         "visibility_scopes": [scope_rec("visibility-scope-001", ["member-001"])],
     }
@@ -593,12 +1018,10 @@ def spec_002():
             (harbor, "member", "member-002", "scoped-to-system"),
             (harbor, "group", "group-001", "scoped-to-system"),
             (harbor, "frontHistory", "front-001", "fronting-context"),
-            (harbor, "customField", "custom-field-001", "defined-in-system"),
             (harbor, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (harbor, "visibilityScope", "visibility-scope-001", "defined-in-system"),
             (observatory, "member", "member-003", "scoped-to-system"),
             (observatory, "note", "note-001", "scoped-to-system"),
-            (observatory, "customField", "custom-field-002", "defined-in-system"),
         ],
         "system_placements": [
             (harbor, "group", "group-001", "system", harbor, 1),
@@ -611,8 +1034,8 @@ def spec_002():
                       "2026-01-01T13:00:00Z", False, "co-fronting"),
         ],
         "custom_fields": [
-            field_rec("custom-field-001", "Harbor Role", "Synthetic custom field scoped to The Harbor."),
-            field_rec("custom-field-002", "Observatory Role", "Synthetic custom field scoped to The Observatory."),
+            anchor_field_rec("custom-field-001", "system", harbor, "Harbor Role", "Harbor", 1),
+            anchor_field_rec("custom-field-002", "system", observatory, "Observatory Role", "Observatory", 1),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket scoped to The Harbor.")],
@@ -655,7 +1078,6 @@ def spec_003():
             (main, "group", "group-001", "scoped-to-system"),
             (main, "note", "note-001", "scoped-to-system"),
             (main, "frontHistory", "front-001", "fronting-context"),
-            (main, "customField", "custom-field-001", "defined-in-system"),
             (main, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (main, "visibilityScope", "visibility-scope-001", "defined-in-system"),
             (workshop, "member", "member-003", "scoped-to-system"),
@@ -668,8 +1090,8 @@ def spec_003():
             (main, "system", workshop, "system", main, 2),
         ],
         "notes": [
-            note_rec("note-001", "Main House note", "Synthetic note attached to the parent System context."),
-            note_rec("note-002", "Workshop note", "Synthetic note attached to the child System context."),
+            note_rec("note-001", "Main House note", "Synthetic note about the parent System context."),
+            note_rec("note-002", "Workshop note", "Synthetic note about the child System context."),
         ],
         "front_history": [
             front_rec("front-001", ["member-001"], "2026-01-01T12:00:00Z",
@@ -677,8 +1099,7 @@ def spec_003():
             front_rec("front-002", ["member-003", "member-004"], "2026-01-01T13:00:00Z",
                       None, True, "co-fronting"),
         ],
-        "custom_fields": [field_rec("custom-field-001", "System Role",
-                                    "Synthetic custom field defined in Main House.")],
+        "custom_fields": [anchor_field_rec("custom-field-001", "system", main, "System Role", "Main House", 1)],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in Main House.")],
         "visibility_scopes": [scope_rec("visibility-scope-001", ["member-001"])],
@@ -702,10 +1123,10 @@ def spec_004():
             system_rec(night, "Night Team", "Root-level System operating in parallel with Day Team.", "#4f8fcf"),
         ],
         "relationships": [
-            {"relationshipId": "relationship-003", "sourceAnchorId": day,
-             "fieldId": "custom-field-sibling", "targetAnchorId": night},
-            {"relationshipId": "relationship-004", "sourceAnchorId": night,
-             "fieldId": "custom-field-sibling", "targetAnchorId": day},
+            other_relationship_rec(
+                "relationship-003", "sibling", "system", day, "system", night),
+            other_relationship_rec(
+                "relationship-004", "sibling", "system", night, "system", day),
         ],
         "members": [
             member_rec("member-001", "A", "she/her", "Synthetic member A in Day Team.", "#69d563"),
@@ -721,7 +1142,6 @@ def spec_004():
             (day, "group", "group-001", "scoped-to-system"),
             (day, "note", "note-001", "scoped-to-system"),
             (day, "frontHistory", "front-001", "fronting-context"),
-            (day, "customField", "custom-field-001", "defined-in-system"),
             (day, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (day, "visibilityScope", "visibility-scope-001", "defined-in-system"),
             (night, "member", "member-003", "scoped-to-system"),
@@ -733,8 +1153,8 @@ def spec_004():
             (day, "group", "group-001", "system", day, 1),
         ],
         "notes": [
-            note_rec("note-001", "Day Team note", "Synthetic note attached to the Day Team System context."),
-            note_rec("note-002", "Night Team note", "Synthetic note attached to the Night Team System context."),
+            note_rec("note-001", "Day Team note", "Synthetic note about the Day Team System context."),
+            note_rec("note-002", "Night Team note", "Synthetic note about the Night Team System context."),
         ],
         "front_history": [
             front_rec("front-001", ["member-001", "member-002"], "2026-01-01T12:00:00Z",
@@ -743,9 +1163,7 @@ def spec_004():
                       None, True, "co-fronting"),
         ],
         "custom_fields": [
-            field_rec("custom-field-001", "System Role",
-                      "Synthetic custom field defined in Day Team."),
-            relationship_field_rec("custom-field-sibling", "sibling"),
+            anchor_field_rec("custom-field-001", "system", day, "System Role", "Day Team", 1),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in Day Team.")],
@@ -775,10 +1193,10 @@ def spec_005():
                        "partial overlap, or a loosely connected internal organization.", "#4f8fcf"),
         ],
         "relationships": [
-            {"relationshipId": "relationship-004", "sourceAnchorId": harbor,
-             "fieldId": "custom-field-related", "targetAnchorId": archive},
-            {"relationshipId": "relationship-003", "sourceAnchorId": archive,
-             "fieldId": "custom-field-related", "targetAnchorId": harbor},
+            other_relationship_rec(
+                "relationship-004", "related", "system", harbor, "system", archive),
+            other_relationship_rec(
+                "relationship-003", "related", "system", archive, "system", harbor),
         ],
         "members": [
             member_rec("member-001", "A", "she/her", "Synthetic member A in The Harbor.", "#69d563"),
@@ -793,21 +1211,19 @@ def spec_005():
             (harbor, "group", "group-001", "scoped-to-system"),
             (harbor, "note", "note-001", "scoped-to-system"),
             (harbor, "frontHistory", "front-001", "fronting-context"),
-            (harbor, "customField", "custom-field-001", "defined-in-system"),
             (harbor, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (harbor, "visibilityScope", "visibility-scope-001", "defined-in-system"),
             (archive, "member", "member-003", "scoped-to-system"),
             (archive, "note", "note-002", "scoped-to-system"),
-            (archive, "customField", "custom-field-002", "defined-in-system"),
             (archive, "frontHistory", "front-002", "fronting-context"),
         ],
         "system_placements": [
             (harbor, "group", "group-001", "system", harbor, 1),
         ],
         "notes": [
-            note_rec("note-001", "Harbor note", "Synthetic note attached to The Harbor."),
+            note_rec("note-001", "Harbor note", "Synthetic note about The Harbor."),
             note_rec("note-002", "Archive note",
-                     "Synthetic note attached to The Archive. This note records that The Archive "
+                     "Synthetic note about The Archive. This note records that The Archive "
                      "is related to The Harbor without being its parent or child."),
         ],
         "front_history": [
@@ -816,9 +1232,8 @@ def spec_005():
             front_rec("front-002", ["member-003"], "2026-01-01T14:00:00Z", None, True, None),
         ],
         "custom_fields": [
-            field_rec("custom-field-001", "System Role", "Synthetic custom field defined in The Harbor."),
-            field_rec("custom-field-002", "Archive Context", "Synthetic custom field defined in The Archive."),
-            relationship_field_rec("custom-field-related", "related"),
+            anchor_field_rec("custom-field-001", "system", harbor, "System Role", "Harbor", 1),
+            anchor_field_rec("custom-field-002", "system", archive, "Archive Context", "Archive", 1),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in The Harbor.")],
@@ -872,7 +1287,6 @@ def spec_006():
             (harbor, "note", "note-001", "scoped-to-system"),
             (harbor, "note", "note-002", "scoped-to-system"),
             (harbor, "frontHistory", "front-001", "fronting-context"),
-            (harbor, "customField", "custom-field-001", "defined-in-system"),
             (harbor, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (harbor, "visibilityScope", "visibility-scope-001", "defined-in-system"),
         ],
@@ -881,7 +1295,7 @@ def spec_006():
             (harbor, "place", "place-001", "system", harbor, 2),
         ],
         "notes": [
-            note_rec("note-001", "Harbor note", "Synthetic note attached to The Harbor."),
+            note_rec("note-001", "Harbor note", "Synthetic note about The Harbor."),
             note_rec("note-002", "Place note",
                      "Morgan's Room is modeled as a Place inside The Harbor, with its own members."),
         ],
@@ -889,8 +1303,7 @@ def spec_006():
             front_rec("front-001", ["member-001", "member-002"], "2026-01-01T12:00:00Z",
                       "2026-01-01T13:00:00Z", False, "co-fronting"),
         ],
-        "custom_fields": [field_rec("custom-field-001", "System Role",
-                                    "Synthetic custom field defined in The Harbor.")],
+        "custom_fields": [anchor_field_rec("custom-field-001", "system", harbor, "System Role", "Harbor", 1)],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in The Harbor.")],
         "visibility_scopes": [scope_rec("visibility-scope-001", ["member-002"])],
@@ -918,10 +1331,8 @@ def spec_007():
                        "System connected to The Harbor. The exact relationship is still forming.", "#4f8fcf"),
         ],
         "relationships": [
-            {"relationshipId": "relationship-003", "sourceAnchorId": north,
-             "fieldId": "custom-field-evolving", "targetAnchorId": None},
-            {"relationshipId": "relationship-004", "sourceAnchorId": north,
-             "fieldId": "custom-field-unknown", "targetAnchorId": None},
+            myself_relationship_rec("relationship-003", "evolving", "system", north),
+            myself_relationship_rec("relationship-004", "unknown", "system", north),
         ],
         "members": [
             member_rec("member-001", "A", "she/her", "Synthetic member A in The Harbor.", "#69d563"),
@@ -937,7 +1348,6 @@ def spec_007():
             (harbor, "group", "group-001", "scoped-to-system"),
             (harbor, "note", "note-001", "scoped-to-system"),
             (harbor, "frontHistory", "front-001", "fronting-context"),
-            (harbor, "customField", "custom-field-001", "defined-in-system"),
             (harbor, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (harbor, "visibilityScope", "visibility-scope-001", "defined-in-system"),
             (north, "member", "member-003", "scoped-to-system"),
@@ -949,7 +1359,7 @@ def spec_007():
             (harbor, "group", "group-001", "system", harbor, 1),
         ],
         "notes": [
-            note_rec("note-001", "Harbor note", "Synthetic note attached to The Harbor."),
+            note_rec("note-001", "Harbor note", "Synthetic note about The Harbor."),
             note_rec("note-002", "North Wing relationship note",
                      "North Wing is connected to The Harbor, but the exact relationship is still forming."),
         ],
@@ -959,10 +1369,7 @@ def spec_007():
             front_rec("front-002", ["member-003"], "2026-01-01T14:00:00Z", None, True, None),
         ],
         "custom_fields": [
-            field_rec("custom-field-001", "System Role",
-                      "Synthetic custom field defined in The Harbor."),
-            relationship_field_rec("custom-field-evolving", "evolving"),
-            relationship_field_rec("custom-field-unknown", "unknown"),
+            anchor_field_rec("custom-field-001", "system", harbor, "System Role", "Harbor", 1),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in The Harbor.")],
@@ -971,7 +1378,7 @@ def spec_007():
 
 
 def spec_008():
-    """Archived relationship label does not cascade isArchived/status on Old Map or its records."""
+    """Anchor archived is a type 1 row. Member archival stays on isArchived."""
     current, old = "system-001", "system-002"
     return {
         "filename": "example-008-archived-system.json",
@@ -997,8 +1404,7 @@ def spec_008():
         # Leftover access-membership input. assemble does not emit memberships.
         "membership_overrides": {old: {"status": "Historical"}},
         "relationships": [
-            {"relationshipId": "relationship-001", "sourceAnchorId": old,
-             "fieldId": "custom-field-archived", "targetAnchorId": None},
+            myself_relationship_rec("relationship-001", "archived", "system", old),
         ],
         "members": [
             member_rec("member-001", "A", "she/her", "Synthetic member A in Current System.", "#69d563"),
@@ -1028,7 +1434,6 @@ def spec_008():
             (current, "group", "group-001", "scoped-to-system"),
             (current, "note", "note-001", "scoped-to-system"),
             (current, "frontHistory", "front-001", "fronting-context"),
-            (current, "customField", "custom-field-001", "defined-in-system"),
             (current, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (current, "visibilityScope", "visibility-scope-001", "defined-in-system"),
             (old, "member", "member-003", "historical-system-member"),
@@ -1042,8 +1447,8 @@ def spec_008():
             (old, "group", "group-002", "system", old, 1),
         ],
         "notes": [
-            note_rec("note-001", "Current System note",
-                     "Synthetic note attached to the active Current System.", archived=False),
+            note_rec("note-001", "Current context note",
+                     "Synthetic note about the active Current System.", archived=False),
             note_rec("note-002", "Old Map migration note",
                      "Synthetic archived note preserving the meaning of the old structure after migration.",
                      archived=True),
@@ -1055,9 +1460,7 @@ def spec_008():
                       "2025-06-01T13:00:00Z", False, "historical", archived=True),
         ],
         "custom_fields": [
-            field_rec("custom-field-001", "System Role",
-                      "Synthetic custom field defined in Current System."),
-            relationship_field_rec("custom-field-archived", "archived"),
+            anchor_field_rec("custom-field-001", "system", current, "System Role", "Current", 1),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in Current System.")],
@@ -1084,12 +1487,12 @@ def spec_009():
             system_rec(c, "C", "Graph node System C.", "#f5a623"),
         ],
         "relationships": [
-            {"relationshipId": "relationship-004", "sourceAnchorId": a,
-             "fieldId": "custom-field-related", "targetAnchorId": b},
-            {"relationshipId": "relationship-005", "sourceAnchorId": b,
-             "fieldId": "custom-field-sibling", "targetAnchorId": c},
-            {"relationshipId": "relationship-006", "sourceAnchorId": c,
-             "fieldId": "custom-field-associated", "targetAnchorId": a},
+            other_relationship_rec(
+                "relationship-004", "related", "system", a, "system", b),
+            other_relationship_rec(
+                "relationship-005", "sibling", "system", b, "system", c),
+            other_relationship_rec(
+                "relationship-006", "associated", "system", c, "system", a),
         ],
         "members": [
             member_rec("member-001", "A1", "she/her", "Synthetic member in System A.", "#69d563"),
@@ -1111,7 +1514,6 @@ def spec_009():
             (a, "frontHistory", "front-001", "fronting-context"),
             (b, "frontHistory", "front-002", "fronting-context"),
             (c, "frontHistory", "front-003", "fronting-context"),
-            (a, "customField", "custom-field-001", "defined-in-system"),
             (a, "privacyBucket", "privacy-bucket-001", "defined-in-system"),
             (a, "visibilityScope", "visibility-scope-001", "defined-in-system"),
         ],
@@ -1119,9 +1521,9 @@ def spec_009():
             (a, "group", "group-001", "system", a, 1),
         ],
         "notes": [
-            note_rec("note-001", "System A note", "Synthetic note attached to System A."),
-            note_rec("note-002", "System B note", "Synthetic note attached to System B."),
-            note_rec("note-003", "System C graph note",
+            note_rec("note-001", "Note about System A", "Synthetic note about System A."),
+            note_rec("note-002", "Note about System B", "Synthetic note about System B."),
+            note_rec("note-003", "Graph relationships note",
                      "This example uses graph relationships: A related to B, B sibling of C, "
                      "and C associated with A."),
         ],
@@ -1133,11 +1535,7 @@ def spec_009():
             front_rec("front-003", ["member-004"], "2026-01-01T16:00:00Z", None, True, None),
         ],
         "custom_fields": [
-            field_rec("custom-field-001", "System Role",
-                      "Synthetic custom field defined in System A."),
-            relationship_field_rec("custom-field-related", "related"),
-            relationship_field_rec("custom-field-sibling", "sibling"),
-            relationship_field_rec("custom-field-associated", "associated"),
+            anchor_field_rec("custom-field-001", "system", a, "System Role", "System A", 1),
         ],
         "privacy_buckets": [bucket_rec("privacy-bucket-001", "Trusted",
                                        "Synthetic privacy bucket defined in System A.")],
@@ -1203,7 +1601,7 @@ def spec_010():
             (house, "member", "member-008", "scoped-to-system"),
         ],
         "notes": [note_rec("note-001", "Example 10 note",
-                           "Synthetic account-level note for Group Collection of Systems.")],
+                           "Synthetic note about a Group that contains Systems.")],
         "front_history": [
             front_rec("front-001", ["member-001"], "2026-01-01T12:00:00Z", None, True, None),
         ],
@@ -1266,7 +1664,7 @@ def spec_011():
             (house, "place", "place-002", "system", house, 1),
         ],
         "notes": [note_rec("note-001", "Example 11 note",
-                           "Synthetic account-level note for Place Collection of Systems.")],
+                           "Synthetic note about a Place that contains Systems.")],
         "front_history": [
             front_rec("front-001", ["member-001"], "2026-01-01T12:00:00Z", None, True, None),
         ],
@@ -1321,6 +1719,12 @@ def spec_012():
         "place_memberships": [
             ("place-002", "member-003", 1),
             ("place-002", "member-004", 2),
+        ],
+        # Ownership without any System: one Member, one Group, and one Place owner.
+        "custom_fields": [
+            member_field_rec("custom-field-001", "member-001", "Member Role", "Navigator", 1),
+            anchor_field_rec("custom-field-002", "group", "group-001", "Group Purpose", "Harbor", 1),
+            anchor_field_rec("custom-field-003", "place", "place-001", "Place Purpose", "Hub", 1),
         ],
         # Explicit fixture decision for Example 12, not a missing-history default.
         # There is no frontHistory collection; do not derive False from empty history.
@@ -1381,15 +1785,15 @@ def ids_in(collection, id_field):
     return {row[id_field] for row in collection}
 
 
-def _assert_inherit_settings(rec, name, where):
-    """Every serialized record carries visibility and permissions, each with a mode."""
-    for key in ("visibility", "permissions"):
-        assert key in rec, f"{name}: {where} missing {key}"
-        setting = rec[key]
-        assert isinstance(setting, dict), f"{name}: {where}.{key} must be an object"
-        assert "mode" in setting, f"{name}: {where}.{key} missing mode"
-        if setting["mode"] == "inherit":
-            assert setting == INHERIT_SETTING, f"{name}: {where}.{key} inherit syntax"
+def _assert_policy(rec, name, where):
+    """Every policy owner carries the four PluralBridge API fields."""
+    error = policy_error(rec, f"{name}: {where}")
+    assert error is None, error
+
+
+def _assert_no_policy(rec, name, where):
+    for key in POLICY_KEYS + LEGACY_POLICY_KEYS:
+        assert key not in rec, f"{name}: {where} must not carry {key}"
 
 
 def _acct(export):
@@ -1402,6 +1806,12 @@ def walk_tree(nodes):
     for node in nodes or []:
         yield node
         yield from walk_tree(node.get("children"))
+
+
+def _strip_embedded_policies(rec):
+    for key in POLICY_KEYS:
+        rec.pop(key, None)
+    return rec
 
 
 def _tree_index(export):
@@ -1425,10 +1835,21 @@ def _anchor_names(export, object_type):
 
 
 def _rel_labels(export):
-    """Compare relationships by (source, fieldName, target). Target None is JSON null."""
-    names = {f["fieldId"]: f["fieldName"] for f in _acct(export).get("customFields") or []}
-    return {(r["sourceAnchorId"], names[r["fieldId"]], r["targetAnchorId"])
+    """Compare relationships by (source, relationshipTypeCode, target). Target None is JSON null."""
+    return {(r["sourceObjectId"], r["relationshipTypeCode"], r["targetObjectId"])
             for r in _acct(export).get("relationships") or []}
+
+
+def _relationship_endpoint_ids(account):
+    members = {member["memberId"] for member in account["members"]}
+    anchors = {(anchor["objectType"], anchor["anchorId"]) for anchor in account["anchors"]}
+    return members, anchors
+
+
+def _endpoint_exists(members, anchors, object_type, object_id):
+    if object_type == "member":
+        return object_id in members
+    return (object_type, object_id) in anchors
 
 
 def _system_members(export, system_id):
@@ -1453,6 +1874,9 @@ def validate_schema(export, name="export"):
         assert key in account, f"{name}: account missing {key}"
     for key in ("members", "anchors", "tree"):
         assert isinstance(account[key], list), f"{name}: account.{key} must be an array"
+    for key in POLICY_COLLECTIONS:
+        assert isinstance(account[key], list), f"{name}: account.{key} must be an array"
+        assert account[key], f"{name}: account.{key} must not be empty"
     for key in OPTIONAL_ACCOUNT_ARRAYS:
         if key in account:
             assert isinstance(account[key], list), f"{name}: account.{key} must be an array"
@@ -1460,9 +1884,11 @@ def validate_schema(export, name="export"):
     for key in REMOVED_ACCOUNT_COLLECTIONS:
         assert key not in account, f"{name}: account.{key} was removed"
     assert "permissionIds" not in str(account.get("anchors")), f"{name}: permissionIds are not in this format"
+    _assert_no_policy(account, name, "account")
     for anchor in account["anchors"]:
         assert "permissionIds" not in anchor and "visibilityIds" not in anchor, (
             f"{name}: anchors must not carry permissionIds/visibilityIds")
+        _assert_no_policy(anchor, name, f"anchor {anchor.get('anchorId')}")
 
 
 def validate_unique_memberships(export, name="export"):
@@ -1475,6 +1901,8 @@ def validate_references(export, name="export"):
 
     Member noteIds and anchor noteIds must name a note in this account.
     The twelve canonical examples do not set anchor noteIds.
+    Feed imports may still record anchor noteIds.
+    Relationship rows use object type and id endpoints.
     """
     account = _acct(export)
     member_ids = ids_in(account["members"], "memberId")
@@ -1497,47 +1925,68 @@ def validate_references(export, name="export"):
             f"{name}: member {member.get('memberId')} fronting must be a boolean")
         for nid in member.get("noteIds") or []:
             assert nid in note_ids, f"{name}: member {member['memberId']} note {nid} missing"
-        for fid in member.get("fieldIds") or []:
-            assert fid in field_ids, f"{name}: member {member['memberId']} field {fid} missing"
+        assert "fieldIds" not in member, (
+            f"{name}: member {member['memberId']} fieldIds is not allowed")
+        _assert_no_policy(member, name, f"member {member['memberId']}")
 
     for rec in account.get("notes") or []:
-        _assert_inherit_settings(rec, name, f"note {rec.get('noteId')}")
+        _assert_no_policy(rec, name, f"note {rec.get('noteId')}")
         for tag in rec.get("tags") or []:
             assert tag, f"{name}: empty note tag"
 
     for rec in account.get("customFields") or []:
         assert rec["fieldId"] in field_ids
-        _assert_inherit_settings(rec, name, f"custom field {rec['fieldId']}")
+        code = rec.get("customFieldTypeCode")
+        assert code in OWNED_FIELD_TYPE_CODES, (
+            f"{name}: custom field {rec['fieldId']} has unsupported customFieldTypeCode {code!r}")
+        _assert_no_policy(rec, name, f"custom field {rec['fieldId']} type {code}")
     seen_rel_ids = []
     for rec in account.get("relationships") or []:
         rid = rec.get("relationshipId")
-        assert rid, f"{name}: relationship missing relationshipId"
+        assert isinstance(rid, str) and rid, (
+            f"{name}: relationship relationshipId must be a non-empty string")
         assert rid not in seen_rel_ids, f"{name}: duplicate relationshipId {rid}"
         seen_rel_ids.append(rid)
         for key in ("relationshipType", "relationshipStatus", "parentAnchorId", "anchorId"):
             assert key not in rec, f"{name}: relationship {rid} still has {key}"
-        source = rec.get("sourceAnchorId")
-        field_id = rec.get("fieldId")
-        assert source, f"{name}: relationship {rid} sourceAnchorId is required"
-        assert field_id, f"{name}: relationship {rid} fieldId is required"
-        assert source in anchor_ids, f"{name}: relationship {rid} source {source} missing"
-        assert field_id in field_ids, f"{name}: relationship {rid} field {field_id} missing"
-        assert "targetAnchorId" in rec, f"{name}: relationship {rid} targetAnchorId is required"
-        target = rec["targetAnchorId"]
-        assert target not in (0, "", "null"), f"{name}: relationship {rid} targetAnchorId must be an id or JSON null"
-        if target is not None:
-            assert target in anchor_ids, f"{name}: relationship {rid} target {target} missing"
+        for key in FEED_RELATIONSHIP_KEYS:
+            assert key not in rec, f"{name}: relationship {rid} must not carry {key}"
+        members, anchors = _relationship_endpoint_ids(account)
+        source_type = rec.get("sourceObjectType")
+        source_id = rec.get("sourceObjectId")
+        assert source_type in RELATIONSHIP_ENDPOINT_TYPES, (
+            f"{name}: relationship {rid} sourceObjectType is required")
+        assert isinstance(source_id, str) and source_id, (
+            f"{name}: relationship {rid} sourceObjectId must be a non-empty string")
+        assert _endpoint_exists(members, anchors, source_type, source_id), (
+            f"{name}: relationship {rid} source {source_type} {source_id} missing")
+        assert "targetObjectType" in rec and "targetObjectId" in rec, (
+            f"{name}: relationship {rid} targetObjectType and targetObjectId are required")
+        target_type = rec["targetObjectType"]
+        target_id = rec["targetObjectId"]
+        if target_id is not None:
+            assert isinstance(target_id, str) and target_id, (
+                f"{name}: relationship {rid} targetObjectId must be a non-empty string")
+        assert target_id not in (0, "", "null") and target_type not in (0, "", "null"), (
+            f"{name}: relationship {rid} target must be an endpoint or JSON null")
+        if target_id is not None or target_type is not None:
+            assert target_type in RELATIONSHIP_ENDPOINT_TYPES and target_id, (
+                f"{name}: relationship {rid} target endpoint is incomplete")
+            assert _endpoint_exists(members, anchors, target_type, target_id), (
+                f"{name}: relationship {rid} target {target_type} {target_id} missing")
     for rec in account.get("frontHistory") or []:
         for mid in rec["memberIds"]:
             assert mid in member_ids, f"{name}: frontHistory {rec['frontHistoryId']} member {mid}"
 
     for anchor in account["anchors"]:
-        for fid in anchor.get("fieldIds") or []:
-            assert fid in field_ids, f"{name}: anchor {anchor['anchorId']} field {fid} missing"
+        assert "fieldIds" not in anchor, (
+            f"{name}: anchor {anchor['anchorId']} fieldIds is not allowed")
+        _assert_no_policy(anchor, name, f"anchor {anchor['anchorId']}")
         for nid in anchor.get("noteIds") or []:
             assert nid in note_ids, f"{name}: anchor {anchor['anchorId']} note {nid} missing"
 
     seen_tree = []
+    seen_placements = set()
     for node in walk_tree(account["tree"]):
         assert node["anchorId"] in anchor_ids, f"{name}: tree anchor {node['anchorId']} missing"
         assert node["anchorId"] not in seen_tree, f"{name}: tree repeats anchor {node['anchorId']}"
@@ -1546,7 +1995,11 @@ def validate_references(export, name="export"):
             assert occ["memberId"] in member_ids, (
                 f"{name}: tree member {occ['memberId']} missing from shared members")
             assert "fronting" not in occ, f"{name}: fronting belongs on shared members, not tree occurrences"
-            _assert_inherit_settings(occ, name, f"tree occurrence {occ['memberId']} under {node['anchorId']}")
+            _assert_no_policy(occ, name, f"tree occurrence {occ['memberId']} under {node['anchorId']}")
+            pair = (node["anchorId"], occ["memberId"])
+            assert pair not in seen_placements, (
+                f"{name}: duplicate member placement {occ['memberId']} under {node['anchorId']}")
+            seen_placements.add(pair)
 
 
 def validate_topology(export, name="export"):
@@ -1592,7 +2045,7 @@ def validate_topology(export, name="export"):
             ("system-001", "sibling", "system-002"),
             ("system-002", "sibling", "system-001"),
         }
-        assert len({r["fieldId"] for r in relationships}) == 1
+        assert {r["relationshipTypeCode"] for r in relationships} == {"sibling"}
         assert _child_ids(tree["system-001"]) == ["group-001"]
         assert {m["displayName"] for m in account["members"] if m["fronting"]} == {"C", "D"}
     elif example_id == "example-005":
@@ -1600,7 +2053,7 @@ def validate_topology(export, name="export"):
             ("system-001", "related", "system-002"),
             ("system-002", "related", "system-001"),
         }
-        assert len({r["fieldId"] for r in relationships}) == 1
+        assert {r["relationshipTypeCode"] for r in relationships} == {"related"}
         assert _child_ids(tree["system-001"]) == ["group-001"]
         assert {m["displayName"] for m in account["members"] if m["fronting"]} == {"C"}
     elif example_id == "example-006":
@@ -1615,43 +2068,46 @@ def validate_topology(export, name="export"):
         assert len(_anchors_of_type(export, "system")) == 1
         assert not any(m["fronting"] for m in account["members"])
     elif example_id == "example-007":
-        # evolving and unknown are separate rows; neither is copied onto anchor.fieldIds.
+        # evolving and unknown are separate Myself rows on the same source.
         assert len(relationships) == 2
         evolving = relationships[0]
         unknown = relationships[1]
         assert evolving["relationshipId"] == "relationship-003"
-        assert evolving["sourceAnchorId"] == "system-002"
-        assert evolving["fieldId"] == "custom-field-evolving"
-        assert evolving["targetAnchorId"] is None
+        assert evolving["customFieldTypeCode"] == 1
+        assert evolving["relationshipTypeCode"] == "evolving"
+        assert evolving["sourceObjectType"] == "system"
+        assert evolving["sourceObjectId"] == "system-002"
+        assert evolving["targetObjectType"] is None
+        assert evolving["targetObjectId"] is None
         assert unknown["relationshipId"] == "relationship-004"
-        assert unknown["sourceAnchorId"] == "system-002"
-        assert unknown["fieldId"] == "custom-field-unknown"
-        assert unknown["targetAnchorId"] is None
+        assert unknown["customFieldTypeCode"] == 1
+        assert unknown["relationshipTypeCode"] == "unknown"
+        assert unknown["sourceObjectType"] == "system"
+        assert unknown["sourceObjectId"] == "system-002"
+        assert unknown["targetObjectType"] is None
+        assert unknown["targetObjectId"] is None
         assert _rel_labels(export) == {
             ("system-002", "evolving", None),
             ("system-002", "unknown", None),
         }
-        harbor_fields = next(a for a in account["anchors"] if a["anchorId"] == "system-001").get("fieldIds") or []
-        north_fields = next(a for a in account["anchors"] if a["anchorId"] == "system-002").get("fieldIds") or []
-        assert "custom-field-evolving" not in harbor_fields
-        assert "custom-field-evolving" not in north_fields
-        assert "custom-field-unknown" not in harbor_fields
-        assert "custom-field-unknown" not in north_fields
         assert _child_ids(tree["system-001"]) == ["group-001"]
         assert {m["displayName"] for m in account["members"] if m["fronting"]} == {"C"}
     elif example_id == "example-008":
-        # Archive flags on systems, members, groups, notes, and fronts are independent of the label.
+        # Anchor archival is a type 1 row. Member archival stays on isArchived.
         assert len(relationships) == 1
         archived = relationships[0]
         assert archived["relationshipId"] == "relationship-001"
-        assert archived["sourceAnchorId"] == "system-002"
-        assert archived["fieldId"] == "custom-field-archived"
-        assert archived["targetAnchorId"] is None
+        assert archived["customFieldTypeCode"] == 1
+        assert archived["relationshipTypeCode"] == "archived"
+        assert archived["sourceObjectType"] == "system"
+        assert archived["sourceObjectId"] == "system-002"
+        assert archived["targetObjectType"] is None
+        assert archived["targetObjectId"] is None
         assert _rel_labels(export) == {("system-002", "archived", None)}
         old = next(a for a in account["anchors"] if a["anchorId"] == "system-002")
-        assert "custom-field-archived" not in (old.get("fieldIds") or [])
-        assert "custom-field-archived" not in (
-            next(a for a in account["anchors"] if a["anchorId"] == "system-001").get("fieldIds") or [])
+        assert not any(
+            r["sourceObjectType"] == "member" and r["relationshipTypeCode"] == "archived"
+            for r in relationships)
         current = next(a for a in account["anchors"] if a["anchorId"] == "system-001")
         assert old["isArchived"] is True and old["status"] == "archived"
         assert current["isArchived"] is False and current["status"] == "active"
@@ -1705,7 +2161,7 @@ def validate_topology(export, name="export"):
         assert account["accountId"] == "account-012"
         assert _anchors_of_type(export, "system") == []
         for key in ("memberships", "relationships", "notes", "frontHistory",
-                    "customFields", "privacyBuckets", "visibilityScopes"):
+                    "privacyBuckets", "visibilityScopes"):
             assert key not in account, f"{name}: {key} must be omitted"
         assert group_names == {"group-001": "The Harbor", "group-002": "Main House"}
         assert place_names == {"place-001": "Central Hub", "place-002": "Waiting Room"}
@@ -1733,6 +2189,269 @@ def validate_topology(export, name="export"):
         raise AssertionError(f"{name}: unknown exampleId {example_id}")
 
 
+def validate_custom_field_ownership(export, name="export"):
+    """Each ordinary field names one existing owner through objectType and objectId.
+
+    Owners resolve against shared members and anchors only. Placement in the tree
+    is not consulted. Every canonical custom field names an owner.
+    Feed imports call this after owned-field serialization.
+    """
+    account = _acct(export)
+    owners = {("member", member["memberId"]) for member in account["members"]}
+    owners.update((anchor["objectType"], anchor["anchorId"]) for anchor in account["anchors"])
+
+    holders = list(account["members"]) + list(account["anchors"])
+    for node in walk_tree(account.get("tree")):
+        holders.append(node)
+        holders.extend(node.get("members") or [])
+    for rec in holders:
+        assert "fieldIds" not in rec, (
+            f"{name}: fieldIds is not allowed; custom fields name their owner with objectId and objectType")
+
+    fields = account.get("customFields") or []
+    field_ids = ids_in(fields, "fieldId")
+    assert len(field_ids) == len(fields), f"{name}: duplicate fieldId"
+    for rec in fields:
+        fid = rec["fieldId"]
+        present = [key for key in CUSTOM_FIELD_OWNERSHIP_KEYS if key in rec]
+        assert len(present) == len(CUSTOM_FIELD_OWNERSHIP_KEYS), (
+            f"{name}: custom field {fid} requires customFieldTypeCode, objectId, and objectType")
+        code, object_id, object_type = (rec[key] for key in CUSTOM_FIELD_OWNERSHIP_KEYS)
+        assert type(code) is int and code in CUSTOM_FIELD_OWNER_TYPES, (
+            f"{name}: custom field {fid} has unsupported customFieldTypeCode {code!r}")
+        assert isinstance(object_type, str) and object_type in CUSTOM_FIELD_OWNER_TYPES[code], (
+            f"{name}: custom field {fid} type {code} cannot be owned by objectType {object_type!r}")
+        assert isinstance(object_id, str) and object_id, (
+            f"{name}: custom field {fid} objectId must be an id")
+        assert (object_type, object_id) in owners, (
+            f"{name}: custom field {fid} owner {object_type} {object_id} missing")
+        if code in OWNED_FIELD_TYPE_CODES:
+            for key in OWNED_FIELD_LEGACY_KEYS:
+                assert key not in rec, (
+                    f"{name}: custom field {fid} type {code} must not carry {key}")
+
+
+def validate_owned_field_records(export, name="export"):
+    """Type 5 and type 6 records: required keys, stored name and value, and nullable rank.
+
+    Key order is not checked here. Generation and regression tests enforce the
+    serialized order. Rank uniqueness is not required.
+    """
+    for rec in _acct(export).get("customFields") or []:
+        if rec.get("customFieldTypeCode") not in OWNED_FIELD_TYPE_CODES:
+            continue
+        fid = rec.get("fieldId")
+        missing = [key for key in OWNED_FIELD_KEYS if key not in rec]
+        assert not missing, f"{name}: custom field {fid} missing {', '.join(missing)}"
+        extra = [key for key in rec if key not in OWNED_FIELD_KEYS]
+        assert not extra, f"{name}: custom field {fid} has unexpected keys {extra}"
+        error = owned_field_error(rec["fieldName"], rec["description"])
+        assert error is None, f"{name}: custom field {fid} {error}"
+        rank_error = owned_rank_error(rec["rank"])
+        assert rank_error is None, f"{name}: custom field {fid} {rank_error}"
+
+
+def validate_canonical_relationships(export, name="export"):
+    """Canonical type 1 and type 2 rows. Feed imports call this after relationship mapping.
+
+    Key order is not checked here. Generation and regression tests enforce the
+    serialized order. Policies follow the PluralBridge API contract.
+    """
+    account = _acct(export)
+    members, anchors = _relationship_endpoint_ids(account)
+    seen_ids = []
+    myself_flags = set()
+    directed_pairs = set()
+    for rec in account.get("relationships") or []:
+        rid = rec.get("relationshipId")
+        assert isinstance(rid, str) and rid, (
+            f"{name}: relationship relationshipId must be a non-empty string")
+        assert rid not in seen_ids, f"{name}: duplicate relationshipId {rid}"
+        seen_ids.append(rid)
+        for key in FEED_RELATIONSHIP_KEYS:
+            assert key not in rec, f"{name}: relationship {rid} must not carry {key}"
+        missing = [key for key in RELATIONSHIP_KEYS if key not in rec]
+        assert not missing, f"{name}: relationship {rid} missing {', '.join(missing)}"
+        extra = [key for key in rec if key not in RELATIONSHIP_KEYS]
+        assert not extra, f"{name}: relationship {rid} has unexpected keys {extra}"
+        _assert_no_policy(rec, name, f"relationship {rid}")
+        code = rec["customFieldTypeCode"]
+        type_code = rec["relationshipTypeCode"]
+        assert type(code) is int and code in RELATIONSHIP_TYPE_CODES, (
+            f"{name}: relationship {rid} has unsupported customFieldTypeCode {code!r}")
+        assert isinstance(type_code, str) and type_code == type_code.strip().lower(), (
+            f"{name}: relationship {rid} relationshipTypeCode must be lowercase and trimmed")
+        assert type_code in RELATIONSHIP_DEFINITIONS[code], (
+            f"{name}: relationship {rid} has unsupported relationshipTypeCode {type_code!r}")
+        source_type = rec["sourceObjectType"]
+        source_id = rec["sourceObjectId"]
+        assert source_type in RELATIONSHIP_ENDPOINT_TYPES, (
+            f"{name}: relationship {rid} sourceObjectType {source_type!r} is invalid")
+        assert isinstance(source_id, str) and source_id, (
+            f"{name}: relationship {rid} sourceObjectId must be an id")
+        assert _endpoint_exists(members, anchors, source_type, source_id), (
+            f"{name}: relationship {rid} source {source_type} {source_id} missing")
+        if code == 1:
+            assert rec["targetObjectType"] is None and rec["targetObjectId"] is None, (
+                f"{name}: relationship {rid} Type 1 requires a null target")
+            if type_code == "archived":
+                assert source_type in RELATIONSHIP_ANCHOR_TYPES, (
+                    f"{name}: relationship {rid} Member archival uses isArchived")
+            flag = (source_type, source_id, type_code)
+            assert flag not in myself_flags, (
+                f"{name}: relationship {rid} duplicate Myself flag {type_code} on {source_type} {source_id}")
+            myself_flags.add(flag)
+            continue
+        target_type = rec["targetObjectType"]
+        target_id = rec["targetObjectId"]
+        assert target_type in RELATIONSHIP_ENDPOINT_TYPES and isinstance(target_id, str) and target_id, (
+            f"{name}: relationship {rid} Type 2 requires a target")
+        assert _endpoint_exists(members, anchors, target_type, target_id), (
+            f"{name}: relationship {rid} target {target_type} {target_id} missing")
+        assert (source_type == "member") == (target_type == "member"), (
+            f"{name}: relationship {rid} Anchors relate to anchors; Members relate to Members")
+        assert (source_type, source_id) != (target_type, target_id), (
+            f"{name}: relationship {rid} Other requires two different objects")
+        if type_code == "friend":
+            assert source_type == "member" and target_type == "member", (
+                f"{name}: relationship {rid} Friend is available only between Members")
+        pair = (source_type, source_id, target_type, target_id)
+        assert pair not in directed_pairs, (
+            f"{name}: relationship {rid} duplicate directed pair")
+        directed_pairs.add(pair)
+
+
+def _expected_policy_owners(account):
+    """Applicable policy owners in emission order, plus placement uniqueness."""
+    owners = []
+    for anchor in account["anchors"]:
+        owners.append(("anchor", anchor["anchorId"]))
+    seen_placements = set()
+    for node in walk_tree(account["tree"]):
+        for occ in node.get("members") or []:
+            pair = (node["anchorId"], occ["memberId"])
+            assert pair not in seen_placements, (
+                f"duplicate member placement {occ['memberId']} under {node['anchorId']}")
+            seen_placements.add(pair)
+            owners.append(("memberPlacement", node["anchorId"], occ["memberId"]))
+    seen_myself = set()
+    other_ids = set()
+    myself_sources = set()
+    for rec in account.get("relationships") or []:
+        if rec.get("customFieldTypeCode") == 1:
+            source = (rec["sourceObjectType"], rec["sourceObjectId"])
+            myself_sources.add(source)
+            if source not in seen_myself:
+                seen_myself.add(source)
+                owners.append(("myselfRelationship", source[0], source[1]))
+        elif rec.get("customFieldTypeCode") == 2:
+            other_ids.add(rec["relationshipId"])
+            owners.append(("otherRelationship", rec["relationshipId"]))
+    return owners, myself_sources, other_ids
+
+
+def _assert_policy_record(rec, name, collection, value_keys, error_fn):
+    assert isinstance(rec, dict), f"{name}: {collection} record must be an object"
+    scope = rec.get("policyScope")
+    assert scope in POLICY_SCOPES, f"{name}: {collection} has unsupported policyScope {scope!r}"
+    owner_keys = POLICY_OWNER_KEYS[scope]
+    expected = ("policyScope",) + owner_keys + value_keys
+    missing = [key for key in expected if key not in rec]
+    assert not missing, f"{name}: {collection} missing {', '.join(missing)}"
+    extra = [key for key in rec if key not in expected]
+    assert not extra, f"{name}: {collection} has unexpected keys {extra}"
+    for key in POLICY_KEYS + LEGACY_POLICY_KEYS:
+        if key not in value_keys:
+            assert key not in rec, f"{name}: {collection} must not carry {key}"
+    error = error_fn(rec, f"{name}: {collection} {policy_owner_key(rec)}")
+    assert error is None, error
+    for key in owner_keys:
+        value = rec[key]
+        assert isinstance(value, str) and value, (
+            f"{name}: {collection} {key} must be a non-empty string")
+
+
+def validate_policies(export, name="export"):
+    """Visibility and permission collections: ownership, references, uniqueness, and values."""
+    account = _acct(export)
+    expected, myself_sources, other_ids = _expected_policy_owners(account)
+    expected_set = set(expected)
+    member_ids = ids_in(account["members"], "memberId")
+    anchor_ids = ids_in(account["anchors"], "anchorId")
+    members, anchors = _relationship_endpoint_ids(account)
+    relationship_ids = {
+        rec["relationshipId"] for rec in account.get("relationships") or []
+    }
+    placements = {
+        (node["anchorId"], occ["memberId"])
+        for node in walk_tree(account["tree"])
+        for occ in node.get("members") or []
+    }
+
+    def check_owner(rec, collection):
+        scope = rec["policyScope"]
+        if scope == "anchor":
+            assert rec["anchorId"] in anchor_ids, (
+                f"{name}: {collection} anchor {rec['anchorId']} missing")
+        elif scope == "memberPlacement":
+            assert rec["anchorId"] in anchor_ids, (
+                f"{name}: {collection} placement anchor {rec['anchorId']} missing")
+            assert rec["memberId"] in member_ids, (
+                f"{name}: {collection} placement member {rec['memberId']} missing")
+            assert (rec["anchorId"], rec["memberId"]) in placements, (
+                f"{name}: {collection} placement {rec['memberId']} under {rec['anchorId']} missing")
+        elif scope == "myselfRelationship":
+            source = (rec["sourceObjectType"], rec["sourceObjectId"])
+            assert rec["sourceObjectType"] in RELATIONSHIP_ENDPOINT_TYPES, (
+                f"{name}: {collection} Myself sourceObjectType is invalid")
+            assert _endpoint_exists(members, anchors, source[0], source[1]), (
+                f"{name}: {collection} Myself source {source[0]} {source[1]} missing")
+            assert source in myself_sources, (
+                f"{name}: {collection} Myself source {source[0]} {source[1]} has no type 1 row")
+        else:
+            assert rec["relationshipId"] in relationship_ids, (
+                f"{name}: {collection} relationship {rec['relationshipId']} missing")
+            assert rec["relationshipId"] in other_ids, (
+                f"{name}: {collection} relationship {rec['relationshipId']} is not a type 2 row")
+
+    for collection, value_keys, error_fn in (
+        ("visibilityPolicies", VISIBILITY_VALUE_KEYS, visibility_error),
+        ("permissionPolicies", PERMISSION_VALUE_KEYS, permission_error),
+    ):
+        rows = account[collection]
+        seen = []
+        for rec in rows:
+            _assert_policy_record(rec, name, collection, value_keys, error_fn)
+            check_owner(rec, collection)
+            key = policy_owner_key(rec)
+            assert key not in seen, f"{name}: duplicate {collection} owner {key}"
+            seen.append(key)
+        missing = [owner for owner in expected if owner not in seen]
+        extra = [owner for owner in seen if owner not in expected_set]
+        assert not missing, f"{name}: {collection} missing owners {missing}"
+        assert not extra, f"{name}: {collection} has invalid owners {extra}"
+        assert seen == expected, (
+            f"{name}: {collection} owner order must follow anchors, placements, Myself sources, and Other rows")
+
+
+def validate_member_note_ownership(export, name="export"):
+    """Each account note is listed on exactly one member. Anchors do not own notes."""
+    account = _acct(export)
+    note_ids = [rec["noteId"] for rec in account.get("notes") or []]
+    owners = {}
+    for member in account["members"]:
+        for nid in member.get("noteIds") or []:
+            assert nid not in owners, f"{name}: note {nid} has more than one member owner"
+            owners[nid] = member["memberId"]
+    assert set(owners) == set(note_ids), f"{name}: member noteIds {sorted(owners)} != notes {note_ids}"
+    assert len(owners) == len(note_ids), f"{name}: duplicate note ownership"
+    example_id = export["pluralBridgeExport"]["exampleId"]
+    if example_id in NOTE_OWNERS:
+        assert owners == NOTE_OWNERS[example_id], f"{name}: note owners {owners}"
+    for anchor in account["anchors"]:
+        assert not anchor.get("noteIds"), f"{name}: anchor {anchor['anchorId']} must not own notes"
+
+
 def validate_export(export, name="export"):
     """Synthetic header plus schema, reference, and topology checks used by generate.py."""
     header = export["pluralBridgeExport"]
@@ -1741,6 +2460,11 @@ def validate_export(export, name="export"):
     validate_schema(export, name)
     validate_unique_memberships(export, name)
     validate_references(export, name)
+    validate_custom_field_ownership(export, name)
+    validate_owned_field_records(export, name)
+    validate_canonical_relationships(export, name)
+    validate_policies(export, name)
+    validate_member_note_ownership(export, name)
     validate_topology(export, name)
 
 
@@ -1757,7 +2481,8 @@ def structural_facts(export):
         "anchor_names": sorted((a["anchorId"], a["objectType"], a["name"]) for a in account["anchors"]),
         "member_names": sorted((m["memberId"], m["displayName"], m["fronting"]) for m in account["members"]),
         "relationships": sorted(
-            (r["sourceAnchorId"], r["fieldId"], r.get("targetAnchorId"))
+            (r["sourceObjectType"], r["sourceObjectId"], r["relationshipTypeCode"],
+             r.get("targetObjectType"), r.get("targetObjectId"))
             for r in account.get("relationships") or []),
         "tree": tree,
     }

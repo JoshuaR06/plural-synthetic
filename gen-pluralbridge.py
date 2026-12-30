@@ -162,17 +162,81 @@ class ImportRenderError(Exception):
     """A parsed feed cannot be written as PluralBridge JSON without inventing fields."""
 
 
-def _explicit_or_inherit(value):
-    """None means the feed omitted the setting. Permission values are arrays.
+VISIBILITY_FEED_IDS = {
+    "only you": 1,
+    "self": 1,
+    "trusted friends": 2,
+    "all friends": 3,
+    "therapists": 5,
+    "physicians": 6,
+    "family members": 7,
+    "partners": 8,
+    "caregivers": 9,
+}
 
-    An explicit permission type named inherit stays in the array. It is not
-    rewritten to mode inherit. The permission type all is not expanded.
+
+def _feed_policy(visibility, permission, model, line, owner_label):
+    """Map one feed visibility/permission pair onto the PluralBridge policy contract.
+
+    Omitted settings become inherit with null values. Account settings are not
+    mapped here: accounts have no individual policies in this format.
     """
-    if value is None:
-        return dict(system_models.INHERIT_SETTING)
-    if isinstance(value, (list, tuple)):
-        return {"mode": "explicit", "value": list(value)}
-    return {"mode": "explicit", "value": value}
+    policy = system_models.inherit_policy()
+    if visibility is not None:
+        token = visibility.strip().lower() if isinstance(visibility, str) else visibility
+        if token == "inherit":
+            policy["visibilityMode"] = "inherit"
+            policy["visibilityTypeId"] = None
+        elif token in ("unset", "not set"):
+            policy["visibilityMode"] = "unset"
+            policy["visibilityTypeId"] = None
+        elif token == "selected people":
+            raise _feed_error(
+                model, line,
+                f"{owner_label} visibility 'selected people' is reserved and cannot be selected.",
+            )
+        elif token in VISIBILITY_FEED_IDS:
+            policy["visibilityMode"] = "explicit"
+            policy["visibilityTypeId"] = VISIBILITY_FEED_IDS[token]
+        else:
+            raise _feed_error(
+                model, line,
+                f"{owner_label} visibility {visibility!r} is not a PluralBridge catalog value.",
+            )
+    if permission is not None:
+        if isinstance(permission, (list, tuple)):
+            if len(permission) != 1:
+                raise _feed_error(
+                    model, line,
+                    f"{owner_label} permission must be a single PluralBridge permission code.",
+                )
+            token = permission[0]
+        else:
+            token = permission
+        if not isinstance(token, str):
+            raise _feed_error(
+                model, line,
+                f"{owner_label} permission {permission!r} is not a PluralBridge permission code.",
+            )
+        code = token.strip().lower()
+        if code == "inherit":
+            policy["permissionMode"] = "inherit"
+            policy["permissionCode"] = None
+        elif code in ("unset", "not set"):
+            policy["permissionMode"] = "unset"
+            policy["permissionCode"] = None
+        elif code in system_models.PERMISSION_CODES:
+            policy["permissionMode"] = "explicit"
+            policy["permissionCode"] = code
+        else:
+            raise _feed_error(
+                model, line,
+                f"{owner_label} permission {token!r} is not a PluralBridge permission code.",
+            )
+    error = system_models.policy_error(policy, owner_label)
+    if error is not None:
+        raise _feed_error(model, line, error)
+    return policy
 
 
 def _gap(model, line, message):
@@ -180,13 +244,100 @@ def _gap(model, line, message):
     return f"{model['path']}:{line}: {message}"
 
 
+def _feed_error(model, line, message):
+    return ImportRenderError(f"{model['path']}:{line}: {message}")
+
+
+def _owner_field_value(values, script_id, model, owner_label):
+    """Return the owner's stored value. None means the field was cited with no quotes."""
+    found = None
+    for cited_id, value, line in values or []:
+        if cited_id != script_id:
+            continue
+        if found is not None and found[0] != value:
+            raise _feed_error(
+                model, line,
+                f"{owner_label} field {script_id!r} value conflicts with line {found[1]}",
+            )
+        if found is None:
+            found = (value, line)
+    return None if found is None else found[0]
+
+
+def _owned_feed_field_id(script_id, object_type, object_id, owner_count):
+    """Keep the feed script id for a single owner. Split records use a deterministic suffix."""
+    if owner_count == 1:
+        return script_id
+    return f"{script_id}--{object_type}-{object_id}"
+
+
+def _shape_owned_feed_field(model, field_id, object_type, object_id, name, value, rank, line):
+    try:
+        rec = system_models.owned_field_rec(
+            field_id, object_type, object_id, name, value, rank)
+        return system_models._shape_custom_field(rec)
+    except AssertionError as exc:
+        raise _feed_error(model, line, str(exc)) from exc
+
+
+def _map_feed_relationship(model, rel, index, anchors_by_key, anchor_json_id):
+    """Map one feed label onto a canonical type 1 or type 2 row."""
+    source = anchors_by_key[rel["source_key"]]
+    source_type = source["kind"]
+    source_id = anchor_json_id[source["key"]]
+    label = rel["label"]
+    code = label.strip().lower()
+    relationship_id = f"relationship-{index:03d}"
+    myself = system_models.RELATIONSHIP_DEFINITIONS[1]
+    other = system_models.RELATIONSHIP_DEFINITIONS[2]
+    if rel["target_key"] is None:
+        if code in other:
+            raise _feed_error(
+                model, rel["line"],
+                f"type 2 relationship {label!r} requires a target",
+            )
+        if code not in myself:
+            raise _feed_error(
+                model, rel["line"],
+                f"unsupported relationship label {label!r}",
+            )
+        spec = system_models.myself_relationship_rec(
+            relationship_id, code, source_type, source_id)
+    else:
+        if code in myself:
+            raise _feed_error(
+                model, rel["line"],
+                f"type 1 relationship {label!r} requires a null target",
+            )
+        if code not in other:
+            raise _feed_error(
+                model, rel["line"],
+                f"unsupported relationship label {label!r}",
+            )
+        if code == "friend":
+            raise _feed_error(
+                model, rel["line"],
+                "Friend is available only between Members",
+            )
+        target = anchors_by_key[rel["target_key"]]
+        spec = system_models.other_relationship_rec(
+            relationship_id, code, source_type, source_id,
+            target["kind"], anchor_json_id[target["key"]],
+        )
+    try:
+        return system_models._shape_canonical_relationship(spec, index)
+    except AssertionError as exc:
+        raise _feed_error(model, rel["line"], str(exc)) from exc
+
+
 def render_import_model(model):
     """Map a target-independent feed model to one PluralBridge account document.
 
     Does not parse text and does not call assemble(). Empty notes, custom fields,
-    relationships, and front history are omitted. Account name, email, permission,
-    and visibility are serialized. Anchor-level permission and visibility still
-    have no JSON field and are reported as gaps. Username is not invented.
+    relationships, and front history are omitted. Account name and email are
+    serialized. Account permission and visibility are reported as gaps because
+    accounts have no individual policies. Anchor and placement policies are
+    written into visibilityPolicies and permissionPolicies. Username is not invented.
     """
     gaps = []
 
@@ -205,34 +356,21 @@ def render_import_model(model):
             )
         used_ids.add(json_id)
         anchor_json_id[anchor["key"]] = json_id
-        for setting_name, stored in (
-            ("Permission", anchor.get("permission")),
-            ("Visibility", anchor.get("visibility")),
-        ):
-            if stored is not None:
-                value, line = stored
-                gaps.append(_gap(
-                    model, line,
-                    f"Anchor {setting_name} {value!r} has no approved JSON field and was not serialized.",
-                ))
-        if anchor.get("field_values"):
+    for setting_name, stored in (
+        ("Permission", model.get("account_permission")),
+        ("Visibility", model.get("account_visibility")),
+    ):
+        if stored is not None:
             gaps.append(_gap(
-                model, anchor["field_values"][0][2],
-                "Anchor field values have no PluralBridge field and were not serialized.",
+                model, 1,
+                f"Account {setting_name} {stored!r} has no individual policy and was not serialized.",
             ))
-
     for member in model["members"]:
         if member.get("archived") is not None or member.get("archived_reason"):
             gaps.append(_gap(
                 model, member.get("archived_line") or member["line"],
                 f"Member archive state for {member.get('name') or member.get('number')} "
                 "has no PluralBridge mapping in this proof of concept and was not serialized.",
-            ))
-        if member.get("field_values"):
-            gaps.append(_gap(
-                model, member["field_values"][0][2],
-                "Member field values have no PluralBridge mapping in this proof of concept "
-                "and were not serialized.",
             ))
         if member.get("buckets"):
             gaps.append(_gap(
@@ -295,34 +433,7 @@ def render_import_model(model):
         member["json_id"] = member_id
         member["display_name"] = display_name
 
-    field_json_id = {field["script_id"]: field["script_id"] for field in model["fields"]}
-    fields_by_name = {}
-    for field in model["fields"]:
-        fields_by_name.setdefault(field["label"], []).append(field)
-    for label, rows in fields_by_name.items():
-        if len(rows) > 1:
-            lines = ", ".join(f"{model['path']}:{row['line']}" for row in rows)
-            raise ImportRenderError(
-                f"custom field label {label!r} is defined more than once ({lines})"
-            )
-
-    relationship_field_ids = {}
-    for rel in model["relationships"]:
-        label = rel["label"]
-        if label in relationship_field_ids:
-            continue
-        existing = fields_by_name.get(label)
-        if existing:
-            relationship_field_ids[label] = existing[0]["script_id"]
-            continue
-        json_id = f"field-{label}"
-        suffix = 2
-        while json_id in used_ids or json_id in field_json_id:
-            json_id = f"field-{label}-{suffix}"
-            suffix += 1
-        relationship_field_ids[label] = json_id
-        field_json_id[json_id] = json_id
-        used_ids.add(json_id)
+    fields_by_id = {field["script_id"]: field for field in model["fields"]}
 
     shared_members = []
     for member in model["members"]:
@@ -338,7 +449,6 @@ def render_import_model(model):
             member_rec["config"] = member["avatar_config"]
         shared_members.append(system_models._shape_member(
             member_rec,
-            member["field_refs"],
             member["note_refs"],
             fronting,
         ))
@@ -348,24 +458,67 @@ def render_import_model(model):
         shaped = system_models._id_first(
             {"noteId": note["script_id"], "body": note["body"]},
             "noteId",
-            extra_last=("visibility", "permissions"),
         )
-        system_models._ensure_inherit_settings(shaped)
         shaped_notes.append(shaped)
 
-    shaped_fields = []
-    for field in model["fields"]:
-        shaped_fields.append(system_models._shape_custom_field(
-            {"fieldId": field["script_id"], "fieldName": field["label"]}
-        ))
-    for rel in model["relationships"]:
-        json_id = relationship_field_ids[rel["label"]]
-        if any(field["fieldId"] == json_id for field in shaped_fields):
-            continue
-        shaped_fields.append(system_models._shape_custom_field(
-            {"fieldId": json_id, "fieldName": rel["label"]}
-        ))
+    owners_by_field = {script_id: [] for script_id in fields_by_id}
+    for member in model["members"]:
+        for script_id in member["field_refs"]:
+            owners_by_field[script_id].append(("member", member["json_id"], member))
+    for anchor in model["anchors"]:
+        object_id = anchor_json_id[anchor["key"]]
+        for script_id in anchor["field_refs"]:
+            owners_by_field[script_id].append((anchor["kind"], object_id, anchor))
 
+    reserved_ids = set(used_ids)
+    reserved_ids.update(note["script_id"] for note in model["notes"])
+    reserved_ids.update(fields_by_id)
+    reserved_ids.update(
+        f"relationship-{index:03d}" for index, _rel in enumerate(model["relationships"], 1)
+    )
+
+    shaped_fields = []
+    generated_field_ids = set()
+
+    def emit_owner_fields(object_type, object_id, owner, owner_label):
+        for rank, script_id in enumerate(owner["field_refs"], 1):
+            field = fields_by_id[script_id]
+            field_id = _owned_feed_field_id(
+                script_id, object_type, object_id, len(owners_by_field[script_id]))
+            collides = field_id in generated_field_ids or (
+                field_id != script_id and field_id in reserved_ids
+            )
+            if collides:
+                raise _feed_error(
+                    model, field["line"],
+                    f"custom field id {field_id!r} collides with another id",
+                )
+            generated_field_ids.add(field_id)
+            value = _owner_field_value(
+                owner.get("field_values"), script_id, model, owner_label)
+            shaped_fields.append(_shape_owned_feed_field(
+                model, field_id, object_type, object_id,
+                field["label"], value, rank, field["line"],
+            ))
+
+    for field in model["fields"]:
+        if not owners_by_field[field["script_id"]]:
+            gaps.append(_gap(
+                model, field["line"],
+                f"Custom field {field['script_id']!r} has no owner and was not serialized.",
+            ))
+    for member in model["members"]:
+        emit_owner_fields(
+            "member", member["json_id"], member,
+            f"Member {member.get('name') or member.get('number')}",
+        )
+    for anchor in model["anchors"]:
+        emit_owner_fields(
+            anchor["kind"], anchor_json_id[anchor["key"]], anchor,
+            f"{anchor['kind']} {anchor['name']}",
+        )
+
+    owner_policies = {}
     shaped_anchors = []
     for anchor in model["anchors"]:
         kind = anchor["kind"]
@@ -373,19 +526,33 @@ def render_import_model(model):
         rec = {id_field: anchor_json_id[anchor["key"]], "name": anchor["name"]}
         if anchor.get("avatar_config"):
             rec["config"] = anchor["avatar_config"]
-        shaped_anchors.append(system_models._shape_anchor(
+        shaped = system_models._shape_anchor(
             rec, kind,
-            field_ids=anchor["field_refs"] or None,
             note_ids=anchor.get("note_refs") or None,
-        ))
+        )
+        visibility = None if anchor.get("visibility") is None else anchor["visibility"][0]
+        permission = None if anchor.get("permission") is None else anchor["permission"][0]
+        line = anchor["line"]
+        if anchor.get("visibility") is not None:
+            line = anchor["visibility"][1]
+        elif anchor.get("permission") is not None:
+            line = anchor["permission"][1]
+        owner_policies[("anchor", shaped["anchorId"])] = _feed_policy(
+            visibility, permission, model, line, f"Anchor {anchor['name']}")
+        shaped_anchors.append(shaped)
 
     occurrences = {}
     for occ in model["occurrences"]:
-        occurrences.setdefault(occ["anchor_key"], []).append({
-            "memberId": member_json_id[occ["member_key"]],
-            "visibility": _explicit_or_inherit(occ["visibility"]),
-            "permissions": _explicit_or_inherit(occ["permission"]),
-        })
+        placed = {"memberId": member_json_id[occ["member_key"]]}
+        owner_policies[(
+            "memberPlacement",
+            anchor_json_id[occ["anchor_key"]],
+            placed["memberId"],
+        )] = _feed_policy(
+            occ["visibility"], occ["permission"], model, occ.get("line") or 1,
+            f"Member placement {placed['memberId']}",
+        )
+        occurrences.setdefault(occ["anchor_key"], []).append(placed)
 
     children = {}
     roots = []
@@ -403,17 +570,22 @@ def render_import_model(model):
             "children": [tree_node(child) for child in children.get(key, [])],
         }
 
-    relationships = []
-    for index, rel in enumerate(model["relationships"], 1):
-        target = None if rel["target_key"] is None else anchor_json_id[rel["target_key"]]
-        relationships.append(system_models._shape_relationship(
-            {
-                "sourceAnchorId": anchor_json_id[rel["source_key"]],
-                "fieldId": relationship_field_ids[rel["label"]],
-                "targetAnchorId": target,
-            },
-            index,
-        ))
+    anchors_by_key = {anchor["key"]: anchor for anchor in model["anchors"]}
+    relationships = [
+        _map_feed_relationship(model, rel, index, anchors_by_key, anchor_json_id)
+        for index, rel in enumerate(model["relationships"], 1)
+    ]
+    tree = [tree_node(key) for key in roots]
+    for rec in relationships:
+        if rec["customFieldTypeCode"] == 1:
+            owner_policies[(
+                "myselfRelationship", rec["sourceObjectType"], rec["sourceObjectId"],
+            )] = system_models.inherit_policy()
+        else:
+            owner_policies[("otherRelationship", rec["relationshipId"])] = (
+                system_models.inherit_policy())
+    visibility_policies, permission_policies = system_models.emit_policy_collections(
+        shaped_anchors, tree, relationships, owner_policies)
 
     stem = model["stem"]
     account_obj = {
@@ -422,20 +594,23 @@ def render_import_model(model):
         "displayName": model["account_name"],
         "email": model["account_email"],
         "status": "Active",
-        "permissions": _explicit_or_inherit(model.get("account_permission")),
-        "visibility": _explicit_or_inherit(model.get("account_visibility")),
     }
     collections = {
         "members": shared_members,
         "notes": shaped_notes,
         "customFields": shaped_fields,
         "anchors": shaped_anchors,
-        "tree": [tree_node(key) for key in roots],
+        "tree": tree,
         "relationships": relationships,
+        "visibilityPolicies": visibility_policies,
+        "permissionPolicies": permission_policies,
         "frontHistory": [],
     }
     for key in system_models.ACCOUNT_COLLECTION_ORDER:
-        if key in ("members", "anchors", "tree") or collections[key]:
+        if key in (
+            "members", "anchors", "tree",
+            "visibilityPolicies", "permissionPolicies",
+        ) or collections[key]:
             account_obj[key] = collections[key]
 
     export = {
@@ -490,6 +665,8 @@ def check_import_export(export, name="import"):
     Does not call validate_topology: that function only accepts the twelve
     canonical exampleId values. Feed imports omit username; the twelve-example
     schema check still requires it, so that check sees a copy.
+    Does not call validate_member_note_ownership: a feed import may still
+    record noteIds on the Place, System, or Group that cited the note.
     validate_references requires each anchor noteIds entry to name an
     account note. An anchor with no notes omits noteIds.
     """
@@ -503,15 +680,16 @@ def check_import_export(export, name="import"):
     system_models.validate_schema(schema_export, name)
     system_models.validate_unique_memberships(export, name)
     system_models.validate_references(export, name)
-    for key in ("permissions", "visibility"):
-        setting = account.get(key)
-        if not isinstance(setting, dict) or "mode" not in setting:
-            raise ImportRenderError(f"{name}: account.{key} must be a setting object")
-        if setting["mode"] == "explicit" and key == "permissions" and not isinstance(setting.get("value"), list):
-            raise ImportRenderError(f"{name}: explicit account permissions must be an array")
-        if setting["mode"] == "inherit" and setting != system_models.INHERIT_SETTING:
-            raise ImportRenderError(f"{name}: account.{key} inherit syntax")
+    system_models.validate_custom_field_ownership(export, name)
+    system_models.validate_owned_field_records(export, name)
+    system_models.validate_canonical_relationships(export, name)
+    system_models.validate_policies(export, name)
     account = export["account"]
+    if "visibility" in account or "permissions" in account:
+        raise ImportRenderError(f"{name}: account must not carry individual policies")
+    for rec in account.get("notes") or []:
+        if any(key in rec for key in system_models.POLICY_KEYS + ("visibility", "permissions")):
+            raise ImportRenderError(f"{name}: note {rec.get('noteId')} must not carry a policy")
     for forbidden in ("privacyBuckets", "visibilityScopes", "memberships"):
         if forbidden in account:
             raise ImportRenderError(f"{name}: {forbidden} is not an export collection")
