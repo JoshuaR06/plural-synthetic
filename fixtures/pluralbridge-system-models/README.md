@@ -51,10 +51,10 @@ Each example is one `account` with shared peer collections and a hierarchical `t
 - Nesting expresses containment; array position expresses display order.
 - Account notes live in `account.notes[]`. These twelve fixtures associate each note with exactly one member through `account.members[].noteIds`. There is no `memberNotes` collection. `validate_export` rejects `noteIds` on a System, Place, or Group anchor. Assignments: 001 `note-001` → `member-001`; 002 `note-001` → `member-003`; 003–005 and 007–008 `note-001` → `member-001` and `note-002` → `member-003`; 006 `note-001` → `member-001` and `note-002` → `member-004`; 009 `note-001` → `member-001`, `note-002` → `member-003`, and `note-003` → `member-004`; 010 and 011 `note-001` → `member-001`. Every other member has `"noteIds": []`. No anchor in these files has `noteIds`; an empty anchor list is omitted. Example 012 omits `notes` and still writes `"noteIds": []` on each of its four members.
 - Each ordinary custom field in `account.customFields[]` names its owner with `customFieldTypeCode`, `objectId`, and `objectType`. Type 5 fields belong to a Member (`objectType` `member`). Type 6 fields belong to an Anchor (`system`, `group`, or `place`). Both types share one payload: `description` is the value and `rank` is present. Ownership does not depend on placement or membership. Examples 001–009 have eleven System-owned fields. Example 001 also gives member A three type 5 fields, although A appears under three anchors; each field record appears once. Those fields store values `Host`, `null`, and `Blue`, including a repeated name `Member Role`. Example 012 has Member, Group, and Place owners and no System; Popeye’s type 5 field stores `Navigator`. Examples 010 and 011 omit `customFields`.
-- Anchors, relationship rows, and each tree member occurrence carry `visibilityMode`, `visibilityTypeId`, `permissionMode`, and `permissionCode`. Accounts, notes, shared members, and type 5 or type 6 owned fields omit those settings. Canonical examples use inherit policies with null values.
+- Visibility and permission values live in `visibilityPolicies` and `permissionPolicies`. Each applicable owner has one record in each collection. Accounts, notes, shared members, and type 5 or type 6 owned fields have no individual policies. Canonical examples use inherit policies with null values.
 - Current fronting is a Boolean on the shared member and applies across every occurrence, independently of focused anchor. For examples 001–011 it is true when that member appears in a current front-history event (`endedAt` is null and `isLive` is true). Example 12 records `false` for all four members as an explicit fixture decision and has no front-history collection.
 - Directed graph records live in `account.relationships[]`. Global definition references, worked JSON, display rules, and the results for Examples 004, 005, 007, 008, and 009 are under [Field-level relationship encoding](#field-level-relationship-encoding). Empty `relationships` collections are omitted.
-- `privacyBuckets`, `visibilityScopes`, and access memberships are omitted from this canonical export format. Inherit policies on anchors, relationship rows, and tree occurrences are approved synthetic-example values, not a translation of those collections.
+- `privacyBuckets`, `visibilityScopes`, and access memberships are omitted from this canonical export format. Inherit policies in `visibilityPolicies` and `permissionPolicies` are approved synthetic-example values, not a translation of those collections.
 - Empty optional collections are omitted. `example-shape.json` in sample-output is an illustrative reference, not a thirteenth canonical model. Database links, placements, and access mechanisms are separate from this JSON encoding.
 
 Shared modeling notes:
@@ -78,7 +78,7 @@ Global definitions are type 1 Relationship (Myself): `evolving`, `unknown`, `arc
 | `relationshipTypeCode` | The global definition code for that type. |
 | `sourceObjectType` / `sourceObjectId` | Required source. `member`, `system`, `group`, or `place`, and an id in that collection. |
 | `targetObjectType` / `targetObjectId` | Type 2 target endpoint, or both literal JSON `null` on a type 1 row. |
-| `visibilityMode` / `visibilityTypeId` / `permissionMode` / `permissionCode` | Current synthetic fixtures use inherit with null values. Explicit visibility accepts catalog IDs 1, 2, 3, 5, 6, 7, 8, and 9. Explicit permission accepts `viewer`, `editor`, `manager`, or `owner`. |
+| Policy collections | Relationship rows do not embed policy fields. Myself policies appear once per source object. Other policies reference `relationshipId`. Current synthetic fixtures use inherit with null values. |
 
 Each row has one definition and one source. Type 1 rows have a null target. Type 2 rows name a target. Multiple Myself flags use separate rows. The same Myself flag may appear only once on one source. Reverse direction is a separate row. Root and child graph records are omitted; nesting in `account.tree` expresses parent/child containment. When no graph rows remain, `relationships` is omitted.
 
@@ -97,11 +97,7 @@ Day Team (`system-001`) and Night Team (`system-002`) are peer Systems. Reciproc
     "sourceObjectType": "system",
     "sourceObjectId": "system-001",
     "targetObjectType": "system",
-    "targetObjectId": "system-002",
-    "visibilityMode": "inherit",
-    "visibilityTypeId": null,
-    "permissionMode": "inherit",
-    "permissionCode": null
+    "targetObjectId": "system-002"
   },
   {
     "relationshipId": "relationship-004",
@@ -110,11 +106,7 @@ Day Team (`system-001`) and Night Team (`system-002`) are peer Systems. Reciproc
     "sourceObjectType": "system",
     "sourceObjectId": "system-002",
     "targetObjectType": "system",
-    "targetObjectId": "system-001",
-    "visibilityMode": "inherit",
-    "visibilityTypeId": null,
-    "permissionMode": "inherit",
-    "permissionCode": null
+    "targetObjectId": "system-001"
   }
 ]
 ```
@@ -134,11 +126,7 @@ North Wing (`system-002`) records `evolving` and `unknown` as two separate type 
     "sourceObjectType": "system",
     "sourceObjectId": "system-002",
     "targetObjectType": null,
-    "targetObjectId": null,
-    "visibilityMode": "inherit",
-    "visibilityTypeId": null,
-    "permissionMode": "inherit",
-    "permissionCode": null
+    "targetObjectId": null
   },
   {
     "relationshipId": "relationship-004",
@@ -147,11 +135,7 @@ North Wing (`system-002`) records `evolving` and `unknown` as two separate type 
     "sourceObjectType": "system",
     "sourceObjectId": "system-002",
     "targetObjectType": null,
-    "targetObjectId": null,
-    "visibilityMode": "inherit",
-    "visibilityTypeId": null,
-    "permissionMode": "inherit",
-    "permissionCode": null
+    "targetObjectId": null
   }
 ]
 ```

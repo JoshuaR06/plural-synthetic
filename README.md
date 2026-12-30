@@ -74,7 +74,7 @@ feed feature.
 
 | Target | What this cut writes | What it does not take as-is |
 |---|---|---|
-| PluralBridge | One hierarchical account. Place, System, and Group anchors, shared members, repeated placements, owned type 5 and type 6 custom fields, canonical type 1 and type 2 relationships, and PluralBridge policy fields on anchors and placements. | Account permission and visibility, archive state, privacy buckets, friends, custom fronts, and member descriptions are printed as gaps and left out of the JSON. Legacy visibility `self` maps to explicit catalog ID `1`, the same as `only you`. Reserved `selected people` and `read`/`write` permissions are errors. Anchor `noteIds` remain a feed-specific limitation. |
+| PluralBridge | One hierarchical account. Place, System, and Group anchors, shared members, repeated placements, owned type 5 and type 6 custom fields, canonical type 1 and type 2 relationships, and independent `visibilityPolicies` and `permissionPolicies` collections. | Account permission and visibility, archive state, privacy buckets, friends, custom fronts, and member descriptions are printed as gaps and left out of the JSON. Legacy visibility `self` maps to explicit catalog ID `1`, the same as `only you`. Reserved `selected people` and `read`/`write` permissions are errors. Anchor `noteIds` remain a feed-specific limitation. |
 | Simply Plural | The observed direct-export shape: collection arrays and `_id` records. The supplied specimen is the single-System feed. | A Place, a second or nested System, an anchor relationship, or a Group custom-field association is an error. Account email and operation permissions are notices, not fields. Privacy is mapped to the observed `private` and `preventTrusted` flags. |
 | PluralPort | One file using the captured specification, `openplural_version` `"0.1"`. The supplied specimen is the single-System feed. | A Place, a second or nested System, an anchor relationship, a Group custom-field association, or a note with no member is an error. Account identity, archive reasons, operation permissions, and friend or bucket data are preserved in an extension and reported as warnings. There is no official JSON Schema check. |
 | PluralKit | One native version-2 owner export. The supplied specimen is the single-System feed. | A Place or a second or nested System is an error. Group nesting, notes, custom fields, friends, buckets, custom fronts, archive state, and relationships are notices. They are not extra JSON keys. Privacy is only `public` or `private`, so a narrower audience is reported. |
@@ -184,9 +184,9 @@ A Myself target is literal JSON `null`. Display combines labels for the same sou
 appends `->Target` only when a target exists. Root and child graph records are omitted.
 The relationship JSON format, worked examples, and per-example results are in
 [`fixtures/pluralbridge-system-models/README.md`](fixtures/pluralbridge-system-models/README.md#field-level-relationship-encoding).
-`privacyBuckets`, `visibilityScopes`, and access memberships are omitted. Anchors, relationship
-rows, and tree member occurrences carry PluralBridge policy fields. Accounts, notes, shared
-members, and type 5 or type 6 fields do not. Canonical examples use inherit policies. Current fronting is a Boolean on
+`privacyBuckets`, `visibilityScopes`, and access memberships are omitted. Visibility and
+permission values live in `visibilityPolicies` and `permissionPolicies`. Accounts, notes, shared
+members, and type 5 or type 6 fields have no individual policies. Canonical examples use inherit policies. Current fronting is a Boolean on
 the shared member and applies across every occurrence, independently of focused anchor.
 
 These examples keep PluralBridge's own id style. Aurora and the edge files use the `synthetic-`

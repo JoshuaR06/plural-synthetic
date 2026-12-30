@@ -336,8 +336,8 @@ def render_import_model(model):
     Does not parse text and does not call assemble(). Empty notes, custom fields,
     relationships, and front history are omitted. Account name and email are
     serialized. Account permission and visibility are reported as gaps because
-    accounts have no individual policies. Anchor and placement policies use the
-    PluralBridge API fields. Username is not invented.
+    accounts have no individual policies. Anchor and placement policies are
+    written into visibilityPolicies and permissionPolicies. Username is not invented.
     """
     gaps = []
 
@@ -518,6 +518,7 @@ def render_import_model(model):
             f"{anchor['kind']} {anchor['name']}",
         )
 
+    owner_policies = {}
     shaped_anchors = []
     for anchor in model["anchors"]:
         kind = anchor["kind"]
@@ -536,21 +537,20 @@ def render_import_model(model):
             line = anchor["visibility"][1]
         elif anchor.get("permission") is not None:
             line = anchor["permission"][1]
-        system_models.apply_policy(
-            shaped,
-            _feed_policy(visibility, permission, model, line, f"Anchor {anchor['name']}"),
-        )
+        owner_policies[("anchor", shaped["anchorId"])] = _feed_policy(
+            visibility, permission, model, line, f"Anchor {anchor['name']}")
         shaped_anchors.append(shaped)
 
     occurrences = {}
     for occ in model["occurrences"]:
         placed = {"memberId": member_json_id[occ["member_key"]]}
-        system_models.apply_policy(
-            placed,
-            _feed_policy(
-                occ["visibility"], occ["permission"], model, occ.get("line") or 1,
-                f"Member placement {placed['memberId']}",
-            ),
+        owner_policies[(
+            "memberPlacement",
+            anchor_json_id[occ["anchor_key"]],
+            placed["memberId"],
+        )] = _feed_policy(
+            occ["visibility"], occ["permission"], model, occ.get("line") or 1,
+            f"Member placement {placed['memberId']}",
         )
         occurrences.setdefault(occ["anchor_key"], []).append(placed)
 
@@ -575,6 +575,17 @@ def render_import_model(model):
         _map_feed_relationship(model, rel, index, anchors_by_key, anchor_json_id)
         for index, rel in enumerate(model["relationships"], 1)
     ]
+    tree = [tree_node(key) for key in roots]
+    for rec in relationships:
+        if rec["customFieldTypeCode"] == 1:
+            owner_policies[(
+                "myselfRelationship", rec["sourceObjectType"], rec["sourceObjectId"],
+            )] = system_models.inherit_policy()
+        else:
+            owner_policies[("otherRelationship", rec["relationshipId"])] = (
+                system_models.inherit_policy())
+    visibility_policies, permission_policies = system_models.emit_policy_collections(
+        shaped_anchors, tree, relationships, owner_policies)
 
     stem = model["stem"]
     account_obj = {
@@ -589,12 +600,17 @@ def render_import_model(model):
         "notes": shaped_notes,
         "customFields": shaped_fields,
         "anchors": shaped_anchors,
-        "tree": [tree_node(key) for key in roots],
+        "tree": tree,
         "relationships": relationships,
+        "visibilityPolicies": visibility_policies,
+        "permissionPolicies": permission_policies,
         "frontHistory": [],
     }
     for key in system_models.ACCOUNT_COLLECTION_ORDER:
-        if key in ("members", "anchors", "tree") or collections[key]:
+        if key in (
+            "members", "anchors", "tree",
+            "visibilityPolicies", "permissionPolicies",
+        ) or collections[key]:
             account_obj[key] = collections[key]
 
     export = {
@@ -667,13 +683,10 @@ def check_import_export(export, name="import"):
     system_models.validate_custom_field_ownership(export, name)
     system_models.validate_owned_field_records(export, name)
     system_models.validate_canonical_relationships(export, name)
+    system_models.validate_policies(export, name)
     account = export["account"]
     if "visibility" in account or "permissions" in account:
         raise ImportRenderError(f"{name}: account must not carry individual policies")
-    for anchor in account["anchors"]:
-        error = system_models.policy_error(anchor, f"{name}: anchor {anchor.get('anchorId')}")
-        if error is not None:
-            raise ImportRenderError(error)
     for rec in account.get("notes") or []:
         if any(key in rec for key in system_models.POLICY_KEYS + ("visibility", "permissions")):
             raise ImportRenderError(f"{name}: note {rec.get('noteId')} must not carry a policy")

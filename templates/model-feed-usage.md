@@ -39,7 +39,7 @@ System: The Harbor:anchor1
 
 `Member: Name` is one shared member for the whole account. The same name later is another occurrence of that member, not a new member. `Member:1-250` and `Member: 1-250` expand to 250 distinct members in that declaration. A second range, including the same numbers under another anchor, is another 250 members. A range member’s PluralBridge id is `member-<anchorId>-L<line>-<n>` and its display name is `<anchorId>:L<line>:<n>`.
 
-Inside a member block: `visibility:`, `permission:`, `field:`, `note:`, `front:true` or `front:false`, `archived:true` or `archived:false`, `archivedReason: 'text'`, `bucket: bucketId`, and `description: 'text'`. `field: id1` still refers to a definition. `field: id1 'Sailor'` also stores that member’s value. Omitted visibility and permission on an occurrence become inherit policy fields in PluralBridge. A supplied PluralBridge permission is one of `viewer`, `editor`, `manager`, or `owner`. A supplied PluralBridge visibility is a catalog name other than reserved `selected people`. Permission types are not mapped to roles.
+Inside a member block: `visibility:`, `permission:`, `field:`, `note:`, `front:true` or `front:false`, `archived:true` or `archived:false`, `archivedReason: 'text'`, `bucket: bucketId`, and `description: 'text'`. `field: id1` still refers to a definition. `field: id1 'Sailor'` also stores that member’s value. Omitted visibility and permission on an occurrence become inherit records in the PluralBridge policy collections. A supplied PluralBridge permission is one of `viewer`, `editor`, `manager`, or `owner`. A supplied PluralBridge visibility is a catalog name other than reserved `selected people`. Permission types are not mapped to roles.
 
 ```text
 PrivacyBuckets
@@ -149,7 +149,7 @@ Visibility `self` is kept and printed as a notice for Simply Plural, PluralKit, 
 
 Account name and email are serialized in PluralBridge. Account permission and visibility are reported as gaps because accounts have no individual policies.
 
-Anchor-level permission and visibility are serialized as PluralBridge policy fields. The PluralBridge templates may set them.
+Anchor-level permission and visibility are serialized in `visibilityPolicies` and `permissionPolicies`. The PluralBridge templates may set them.
 
 PluralBridge serializes field values on owned type 5 and type 6 records. It still reports buckets, friends, custom fronts, archive state, and member descriptions as gaps instead of inventing JSON for them. Simply Plural, PluralPort, and PluralKit each apply their own mapping. Those results are in the template guides and in:
 

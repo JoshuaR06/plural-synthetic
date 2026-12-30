@@ -37,11 +37,7 @@
       {
         "anchorId": "place-Hub",
         "objectType": "place",
-        "name": "Place Hub",
-        "visibilityMode": "inherit",
-        "visibilityTypeId": null,
-        "permissionMode": "inherit",
-        "permissionCode": null
+        "name": "Place Hub"
       }
     ],
     "tree": [
@@ -49,21 +45,57 @@
         "anchorId": "place-Hub",
         "members": [
           {
-            "memberId": "member-A",
-            "visibilityMode": "explicit",
-            "visibilityTypeId": 1,
-            "permissionMode": "inherit",
-            "permissionCode": null
+            "memberId": "member-A"
           },
           {
-            "memberId": "member-B",
-            "visibilityMode": "inherit",
-            "visibilityTypeId": null,
-            "permissionMode": "inherit",
-            "permissionCode": null
+            "memberId": "member-B"
           }
         ],
         "children": []
+      }
+    ],
+    "visibilityPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "place-Hub",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "place-Hub",
+        "memberId": "member-A",
+        "visibilityMode": "explicit",
+        "visibilityTypeId": 1
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "place-Hub",
+        "memberId": "member-B",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      }
+    ],
+    "permissionPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "place-Hub",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "place-Hub",
+        "memberId": "member-A",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "place-Hub",
+        "memberId": "member-B",
+        "permissionMode": "inherit",
+        "permissionCode": null
       }
     ]
   }

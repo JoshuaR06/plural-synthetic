@@ -73,38 +73,22 @@
       {
         "anchorId": "group-001",
         "objectType": "group",
-        "name": "The Harbor",
-        "visibilityMode": "inherit",
-        "visibilityTypeId": null,
-        "permissionMode": "inherit",
-        "permissionCode": null
+        "name": "The Harbor"
       },
       {
         "anchorId": "group-002",
         "objectType": "group",
-        "name": "Main House",
-        "visibilityMode": "inherit",
-        "visibilityTypeId": null,
-        "permissionMode": "inherit",
-        "permissionCode": null
+        "name": "Main House"
       },
       {
         "anchorId": "place-001",
         "objectType": "place",
-        "name": "Central Hub",
-        "visibilityMode": "inherit",
-        "visibilityTypeId": null,
-        "permissionMode": "inherit",
-        "permissionCode": null
+        "name": "Central Hub"
       },
       {
         "anchorId": "place-002",
         "objectType": "place",
-        "name": "Waiting Room",
-        "visibilityMode": "inherit",
-        "visibilityTypeId": null,
-        "permissionMode": "inherit",
-        "permissionCode": null
+        "name": "Waiting Room"
       }
     ],
     "tree": [
@@ -116,18 +100,10 @@
             "anchorId": "group-001",
             "members": [
               {
-                "memberId": "member-001",
-                "visibilityMode": "inherit",
-                "visibilityTypeId": null,
-                "permissionMode": "inherit",
-                "permissionCode": null
+                "memberId": "member-001"
               },
               {
-                "memberId": "member-002",
-                "visibilityMode": "inherit",
-                "visibilityTypeId": null,
-                "permissionMode": "inherit",
-                "permissionCode": null
+                "memberId": "member-002"
               }
             ],
             "children": []
@@ -140,18 +116,10 @@
                 "anchorId": "place-002",
                 "members": [
                   {
-                    "memberId": "member-003",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-003"
                   },
                   {
-                    "memberId": "member-004",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-004"
                   }
                 ],
                 "children": []
@@ -159,6 +127,114 @@
             ]
           }
         ]
+      }
+    ],
+    "visibilityPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "group-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "group-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "place-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "place-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "place-002",
+        "memberId": "member-003",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "place-002",
+        "memberId": "member-004",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      }
+    ],
+    "permissionPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "group-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "group-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "place-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "place-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "group-001",
+        "memberId": "member-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "place-002",
+        "memberId": "member-003",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "place-002",
+        "memberId": "member-004",
+        "permissionMode": "inherit",
+        "permissionCode": null
       }
     ]
   },

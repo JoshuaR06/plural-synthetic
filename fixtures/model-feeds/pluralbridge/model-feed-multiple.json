@@ -447,20 +447,12 @@
       {
         "anchorId": "place-001",
         "objectType": "place",
-        "name": "Central Hub",
-        "visibilityMode": "inherit",
-        "visibilityTypeId": null,
-        "permissionMode": "inherit",
-        "permissionCode": null
+        "name": "Central Hub"
       },
       {
         "anchorId": "anchor1",
         "objectType": "system",
-        "name": "The Harbor",
-        "visibilityMode": "inherit",
-        "visibilityTypeId": null,
-        "permissionMode": "inherit",
-        "permissionCode": null
+        "name": "The Harbor"
       },
       {
         "anchorId": "anchor4",
@@ -468,29 +460,17 @@
         "name": "Theatre",
         "noteIds": [
           "id2"
-        ],
-        "visibilityMode": "inherit",
-        "visibilityTypeId": null,
-        "permissionMode": "inherit",
-        "permissionCode": null
+        ]
       },
       {
         "anchorId": "anchor2",
         "objectType": "system",
-        "name": "Main House",
-        "visibilityMode": "inherit",
-        "visibilityTypeId": null,
-        "permissionMode": "inherit",
-        "permissionCode": null
+        "name": "Main House"
       },
       {
         "anchorId": "anchor3",
         "objectType": "place",
-        "name": "Waiting Room",
-        "visibilityMode": "inherit",
-        "visibilityTypeId": null,
-        "permissionMode": "inherit",
-        "permissionCode": null
+        "name": "Waiting Room"
       }
     ],
     "tree": [
@@ -502,18 +482,10 @@
             "anchorId": "anchor1",
             "members": [
               {
-                "memberId": "member-001",
-                "visibilityMode": "explicit",
-                "visibilityTypeId": 1,
-                "permissionMode": "inherit",
-                "permissionCode": null
+                "memberId": "member-001"
               },
               {
-                "memberId": "member-002",
-                "visibilityMode": "inherit",
-                "visibilityTypeId": null,
-                "permissionMode": "inherit",
-                "permissionCode": null
+                "memberId": "member-002"
               }
             ],
             "children": [
@@ -521,354 +493,154 @@
                 "anchorId": "anchor4",
                 "members": [
                   {
-                    "memberId": "member-anchor4-L28-1",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-1"
                   },
                   {
-                    "memberId": "member-anchor4-L28-2",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-2"
                   },
                   {
-                    "memberId": "member-anchor4-L28-3",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-3"
                   },
                   {
-                    "memberId": "member-anchor4-L28-4",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-4"
                   },
                   {
-                    "memberId": "member-anchor4-L28-5",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-5"
                   },
                   {
-                    "memberId": "member-anchor4-L28-6",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-6"
                   },
                   {
-                    "memberId": "member-anchor4-L28-7",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-7"
                   },
                   {
-                    "memberId": "member-anchor4-L28-8",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-8"
                   },
                   {
-                    "memberId": "member-anchor4-L28-9",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-9"
                   },
                   {
-                    "memberId": "member-anchor4-L28-10",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-10"
                   },
                   {
-                    "memberId": "member-anchor4-L28-11",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-11"
                   },
                   {
-                    "memberId": "member-anchor4-L28-12",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-12"
                   },
                   {
-                    "memberId": "member-anchor4-L28-13",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-13"
                   },
                   {
-                    "memberId": "member-anchor4-L28-14",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-14"
                   },
                   {
-                    "memberId": "member-anchor4-L28-15",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-15"
                   },
                   {
-                    "memberId": "member-anchor4-L28-16",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-16"
                   },
                   {
-                    "memberId": "member-anchor4-L28-17",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-17"
                   },
                   {
-                    "memberId": "member-anchor4-L28-18",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-18"
                   },
                   {
-                    "memberId": "member-anchor4-L28-19",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-19"
                   },
                   {
-                    "memberId": "member-anchor4-L28-20",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-20"
                   },
                   {
-                    "memberId": "member-anchor4-L28-21",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-21"
                   },
                   {
-                    "memberId": "member-anchor4-L28-22",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-22"
                   },
                   {
-                    "memberId": "member-anchor4-L28-23",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-23"
                   },
                   {
-                    "memberId": "member-anchor4-L28-24",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-24"
                   },
                   {
-                    "memberId": "member-anchor4-L28-25",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-25"
                   },
                   {
-                    "memberId": "member-anchor4-L28-26",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-26"
                   },
                   {
-                    "memberId": "member-anchor4-L28-27",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-27"
                   },
                   {
-                    "memberId": "member-anchor4-L28-28",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-28"
                   },
                   {
-                    "memberId": "member-anchor4-L28-29",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-29"
                   },
                   {
-                    "memberId": "member-anchor4-L28-30",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-30"
                   },
                   {
-                    "memberId": "member-anchor4-L28-31",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-31"
                   },
                   {
-                    "memberId": "member-anchor4-L28-32",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-32"
                   },
                   {
-                    "memberId": "member-anchor4-L28-33",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-33"
                   },
                   {
-                    "memberId": "member-anchor4-L28-34",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-34"
                   },
                   {
-                    "memberId": "member-anchor4-L28-35",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-35"
                   },
                   {
-                    "memberId": "member-anchor4-L28-36",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-36"
                   },
                   {
-                    "memberId": "member-anchor4-L28-37",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-37"
                   },
                   {
-                    "memberId": "member-anchor4-L28-38",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-38"
                   },
                   {
-                    "memberId": "member-anchor4-L28-39",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-39"
                   },
                   {
-                    "memberId": "member-anchor4-L28-40",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-40"
                   },
                   {
-                    "memberId": "member-anchor4-L28-41",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-41"
                   },
                   {
-                    "memberId": "member-anchor4-L28-42",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-42"
                   },
                   {
-                    "memberId": "member-anchor4-L28-43",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-43"
                   },
                   {
-                    "memberId": "member-anchor4-L28-44",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-44"
                   },
                   {
-                    "memberId": "member-anchor4-L28-45",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-45"
                   },
                   {
-                    "memberId": "member-anchor4-L28-46",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-46"
                   },
                   {
-                    "memberId": "member-anchor4-L28-47",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-47"
                   },
                   {
-                    "memberId": "member-anchor4-L28-48",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-48"
                   },
                   {
-                    "memberId": "member-anchor4-L28-49",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-49"
                   },
                   {
-                    "memberId": "member-anchor4-L28-50",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-anchor4-L28-50"
                   }
                 ],
                 "children": []
@@ -879,11 +651,7 @@
             "anchorId": "anchor2",
             "members": [
               {
-                "memberId": "member-003",
-                "visibilityMode": "inherit",
-                "visibilityTypeId": null,
-                "permissionMode": "inherit",
-                "permissionCode": null
+                "memberId": "member-003"
               }
             ],
             "children": [
@@ -891,18 +659,10 @@
                 "anchorId": "anchor3",
                 "members": [
                   {
-                    "memberId": "member-004",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "explicit",
-                    "permissionCode": "editor"
+                    "memberId": "member-004"
                   },
                   {
-                    "memberId": "member-005",
-                    "visibilityMode": "inherit",
-                    "visibilityTypeId": null,
-                    "permissionMode": "inherit",
-                    "permissionCode": null
+                    "memberId": "member-005"
                   }
                 ],
                 "children": []
@@ -920,11 +680,7 @@
         "sourceObjectType": "system",
         "sourceObjectId": "anchor1",
         "targetObjectType": "system",
-        "targetObjectId": "anchor2",
-        "visibilityMode": "inherit",
-        "visibilityTypeId": null,
-        "permissionMode": "inherit",
-        "permissionCode": null
+        "targetObjectId": "anchor2"
       },
       {
         "relationshipId": "relationship-002",
@@ -933,9 +689,863 @@
         "sourceObjectType": "system",
         "sourceObjectId": "anchor2",
         "targetObjectType": "system",
-        "targetObjectId": "anchor1",
+        "targetObjectId": "anchor1"
+      }
+    ],
+    "visibilityPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "place-001",
         "visibilityMode": "inherit",
-        "visibilityTypeId": null,
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "anchor1",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "anchor4",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "anchor2",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "anchor3",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor1",
+        "memberId": "member-001",
+        "visibilityMode": "explicit",
+        "visibilityTypeId": 1
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor1",
+        "memberId": "member-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-1",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-2",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-3",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-4",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-5",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-6",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-7",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-8",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-9",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-10",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-11",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-12",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-13",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-14",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-15",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-16",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-17",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-18",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-19",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-20",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-21",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-22",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-23",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-24",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-25",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-26",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-27",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-28",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-29",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-30",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-31",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-32",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-33",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-34",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-35",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-36",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-37",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-38",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-39",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-40",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-41",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-42",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-43",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-44",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-45",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-46",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-47",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-48",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-49",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-50",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor2",
+        "memberId": "member-003",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor3",
+        "memberId": "member-004",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor3",
+        "memberId": "member-005",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "otherRelationship",
+        "relationshipId": "relationship-001",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      },
+      {
+        "policyScope": "otherRelationship",
+        "relationshipId": "relationship-002",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null
+      }
+    ],
+    "permissionPolicies": [
+      {
+        "policyScope": "anchor",
+        "anchorId": "place-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "anchor1",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "anchor4",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "anchor2",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "anchor",
+        "anchorId": "anchor3",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor1",
+        "memberId": "member-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor1",
+        "memberId": "member-002",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-1",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-2",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-3",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-4",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-5",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-6",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-7",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-8",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-9",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-10",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-11",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-12",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-13",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-14",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-15",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-16",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-17",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-18",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-19",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-20",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-21",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-22",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-23",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-24",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-25",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-26",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-27",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-28",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-29",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-30",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-31",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-32",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-33",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-34",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-35",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-36",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-37",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-38",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-39",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-40",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-41",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-42",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-43",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-44",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-45",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-46",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-47",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-48",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-49",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor4",
+        "memberId": "member-anchor4-L28-50",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor2",
+        "memberId": "member-003",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor3",
+        "memberId": "member-004",
+        "permissionMode": "explicit",
+        "permissionCode": "editor"
+      },
+      {
+        "policyScope": "memberPlacement",
+        "anchorId": "anchor3",
+        "memberId": "member-005",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "otherRelationship",
+        "relationshipId": "relationship-001",
+        "permissionMode": "inherit",
+        "permissionCode": null
+      },
+      {
+        "policyScope": "otherRelationship",
+        "relationshipId": "relationship-002",
         "permissionMode": "inherit",
         "permissionCode": null
       }

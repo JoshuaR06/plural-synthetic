@@ -35,6 +35,16 @@ CASES = (
 )
 
 
+def _policy_record(account, collection, **owner):
+    matches = [
+        rec for rec in account[collection]
+        if all(rec.get(key) == value for key, value in owner.items())
+    ]
+    if len(matches) != 1:
+        raise AssertionError(f"{collection} owner {owner} matched {len(matches)} records")
+    return matches[0]
+
+
 def load_engine():
     spec = importlib.util.spec_from_file_location("gen_import_engine", ROOT / "gen-import-engine.py")
     module = importlib.util.module_from_spec(spec)
@@ -218,10 +228,25 @@ class FeedTemplateRegressionTests(unittest.TestCase):
             [members["Mickey"]["memberId"], members["Minnie"]["memberId"]],
         )
         mickey_occ = tree["anchor3"]["members"][0]
-        self.assertEqual(mickey_occ["permissionMode"], "explicit")
-        self.assertEqual(mickey_occ["permissionCode"], "editor")
-        self.assertEqual(mickey_occ["visibilityMode"], "inherit")
-        self.assertIsNone(mickey_occ["visibilityTypeId"])
+        self.assertEqual(mickey_occ["memberId"], members["Mickey"]["memberId"])
+        for key in ("visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode"):
+            self.assertNotIn(key, mickey_occ)
+        mickey_vis = _policy_record(
+            account, "visibilityPolicies",
+            policyScope="memberPlacement",
+            anchorId="anchor3",
+            memberId=mickey_occ["memberId"],
+        )
+        mickey_perm = _policy_record(
+            account, "permissionPolicies",
+            policyScope="memberPlacement",
+            anchorId="anchor3",
+            memberId=mickey_occ["memberId"],
+        )
+        self.assertEqual(mickey_perm["permissionMode"], "explicit")
+        self.assertEqual(mickey_perm["permissionCode"], "editor")
+        self.assertEqual(mickey_vis["visibilityMode"], "inherit")
+        self.assertIsNone(mickey_vis["visibilityTypeId"])
         note_ids = set(notes)
         field_ids = set(fields)
         anchor_ids = {anchor["anchorId"] for anchor in account["anchors"]}
@@ -232,10 +257,22 @@ class FeedTemplateRegressionTests(unittest.TestCase):
         for row in account["relationships"]:
             self.assertIn(row["sourceObjectId"], anchor_ids)
             self.assertIn(row["targetObjectId"], anchor_ids)
-            self.assertEqual(row["visibilityMode"], "inherit")
-            self.assertIsNone(row["visibilityTypeId"])
-            self.assertEqual(row["permissionMode"], "inherit")
-            self.assertIsNone(row["permissionCode"])
+            for key in ("visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode"):
+                self.assertNotIn(key, row)
+            vis = _policy_record(
+                account, "visibilityPolicies",
+                policyScope="otherRelationship",
+                relationshipId=row["relationshipId"],
+            )
+            perm = _policy_record(
+                account, "permissionPolicies",
+                policyScope="otherRelationship",
+                relationshipId=row["relationshipId"],
+            )
+            self.assertEqual(vis["visibilityMode"], "inherit")
+            self.assertIsNone(vis["visibilityTypeId"])
+            self.assertEqual(perm["permissionMode"], "inherit")
+            self.assertIsNone(perm["permissionCode"])
             self.assertNotIn("sourceAnchorId", row)
             self.assertNotIn("fieldId", row)
             self.assertNotIn("targetAnchorId", row)
@@ -283,8 +320,17 @@ class FeedTemplateRegressionTests(unittest.TestCase):
         self.assertNotIn("permissions", account)
         for key in ("visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode"):
             self.assertNotIn(key, account)
-        self.assertEqual(anchors["North"]["visibilityMode"], "inherit")
-        self.assertEqual(anchors["South"]["permissionMode"], "inherit")
+        for key in ("visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode"):
+            self.assertNotIn(key, anchors["North"])
+            self.assertNotIn(key, anchors["South"])
+        north_vis = _policy_record(
+            account, "visibilityPolicies",
+            policyScope="anchor", anchorId=anchors["North"]["anchorId"])
+        south_perm = _policy_record(
+            account, "permissionPolicies",
+            policyScope="anchor", anchorId=anchors["South"]["anchorId"])
+        self.assertEqual(north_vis["visibilityMode"], "inherit")
+        self.assertEqual(south_perm["permissionMode"], "inherit")
         self.assertIn("Account Permission", result["stderr"])
         self.assertIn("Account Visibility", result["stderr"])
 
@@ -609,11 +655,29 @@ class PluralBridgeFeedSemanticBaselineTests(unittest.TestCase):
         for anchor_id, member_ids in baseline["placements"].items():
             self.assertEqual([occ["memberId"] for occ in tree[anchor_id]["members"]], member_ids)
         popeye = next(occ for occ in tree["anchor1"]["members"] if occ["memberId"] == "member-001")
-        for key, value in baseline["popeye_occurrence"].items():
-            self.assertEqual(popeye[key], value)
+        popeye_vis = _policy_record(
+            account, "visibilityPolicies",
+            policyScope="memberPlacement", anchorId="anchor1", memberId="member-001")
+        popeye_perm = _policy_record(
+            account, "permissionPolicies",
+            policyScope="memberPlacement", anchorId="anchor1", memberId="member-001")
+        self.assertEqual(popeye["memberId"], "member-001")
+        self.assertEqual(popeye_vis["visibilityMode"], baseline["popeye_occurrence"]["visibilityMode"])
+        self.assertEqual(popeye_vis["visibilityTypeId"], baseline["popeye_occurrence"]["visibilityTypeId"])
+        self.assertEqual(popeye_perm["permissionMode"], baseline["popeye_occurrence"]["permissionMode"])
+        self.assertEqual(popeye_perm["permissionCode"], baseline["popeye_occurrence"]["permissionCode"])
         mickey = next(occ for occ in tree["anchor3"]["members"] if occ["memberId"] == "member-004")
-        for key, value in baseline["mickey_occurrence"].items():
-            self.assertEqual(mickey[key], value)
+        mickey_vis = _policy_record(
+            account, "visibilityPolicies",
+            policyScope="memberPlacement", anchorId="anchor3", memberId="member-004")
+        mickey_perm = _policy_record(
+            account, "permissionPolicies",
+            policyScope="memberPlacement", anchorId="anchor3", memberId="member-004")
+        self.assertEqual(mickey["memberId"], "member-004")
+        self.assertEqual(mickey_vis["visibilityMode"], baseline["mickey_occurrence"]["visibilityMode"])
+        self.assertEqual(mickey_vis["visibilityTypeId"], baseline["mickey_occurrence"]["visibilityTypeId"])
+        self.assertEqual(mickey_perm["permissionMode"], baseline["mickey_occurrence"]["permissionMode"])
+        self.assertEqual(mickey_perm["permissionCode"], baseline["mickey_occurrence"]["permissionCode"])
         theatre = next(anchor for anchor in account["anchors"] if anchor["anchorId"] == "anchor4")
         self.assertEqual(theatre.get("noteIds"), ["id2"])
 
@@ -1150,20 +1214,44 @@ Account
         self.assertNotIn("visibility", account)
         self.assertNotIn("permissions", account)
         anchors = {anchor["anchorId"]: anchor for anchor in account["anchors"]}
-        self.assertEqual(anchors["harbor"]["visibilityMode"], "explicit")
-        self.assertEqual(anchors["harbor"]["visibilityTypeId"], 5)
-        self.assertEqual(anchors["harbor"]["permissionMode"], "explicit")
-        self.assertEqual(anchors["harbor"]["permissionCode"], "manager")
-        self.assertEqual(anchors["annex"]["visibilityMode"], "inherit")
-        self.assertIsNone(anchors["annex"]["visibilityTypeId"])
+        for rec in anchors.values():
+            for key in ("visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode"):
+                self.assertNotIn(key, rec)
+        harbor_vis = _policy_record(
+            account, "visibilityPolicies", policyScope="anchor", anchorId="harbor")
+        harbor_perm = _policy_record(
+            account, "permissionPolicies", policyScope="anchor", anchorId="harbor")
+        annex_vis = _policy_record(
+            account, "visibilityPolicies", policyScope="anchor", anchorId="annex")
+        self.assertEqual(harbor_vis["visibilityMode"], "explicit")
+        self.assertEqual(harbor_vis["visibilityTypeId"], 5)
+        self.assertEqual(harbor_perm["permissionMode"], "explicit")
+        self.assertEqual(harbor_perm["permissionCode"], "manager")
+        self.assertEqual(annex_vis["visibilityMode"], "inherit")
+        self.assertIsNone(annex_vis["visibilityTypeId"])
         tree = {node["anchorId"]: node for node in _walk(account["tree"])}
         harbor_ada = tree["harbor"]["members"][0]
         annex_ada = tree["annex"]["members"][0]
         self.assertEqual(harbor_ada["memberId"], annex_ada["memberId"])
-        self.assertEqual(harbor_ada["visibilityTypeId"], 1)
-        self.assertEqual(harbor_ada["permissionCode"], "viewer")
-        self.assertEqual(annex_ada["visibilityTypeId"], 9)
-        self.assertEqual(annex_ada["permissionCode"], "editor")
+        for occ in (harbor_ada, annex_ada):
+            for key in ("visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode"):
+                self.assertNotIn(key, occ)
+        harbor_ada_vis = _policy_record(
+            account, "visibilityPolicies",
+            policyScope="memberPlacement", anchorId="harbor", memberId=harbor_ada["memberId"])
+        harbor_ada_perm = _policy_record(
+            account, "permissionPolicies",
+            policyScope="memberPlacement", anchorId="harbor", memberId=harbor_ada["memberId"])
+        annex_ada_vis = _policy_record(
+            account, "visibilityPolicies",
+            policyScope="memberPlacement", anchorId="annex", memberId=annex_ada["memberId"])
+        annex_ada_perm = _policy_record(
+            account, "permissionPolicies",
+            policyScope="memberPlacement", anchorId="annex", memberId=annex_ada["memberId"])
+        self.assertEqual(harbor_ada_vis["visibilityTypeId"], 1)
+        self.assertEqual(harbor_ada_perm["permissionCode"], "viewer")
+        self.assertEqual(annex_ada_vis["visibilityTypeId"], 9)
+        self.assertEqual(annex_ada_perm["permissionCode"], "editor")
         member = account["members"][0]
         for key in ("visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode"):
             self.assertNotIn(key, member)
@@ -1206,18 +1294,43 @@ Account
             "permissionCode": None,
         }
         for export in (only_you, legacy):
-            anchor = export["account"]["anchors"][0]
-            occ = export["account"]["tree"][0]["members"][0]
-            for key, value in expected.items():
-                self.assertEqual(anchor[key], value)
-                self.assertEqual(occ[key], value)
+            account = export["account"]
+            anchor = account["anchors"][0]
+            occ = account["tree"][0]["members"][0]
+            for key in expected:
+                self.assertNotIn(key, anchor)
+                self.assertNotIn(key, occ)
+            anchor_vis = _policy_record(
+                account, "visibilityPolicies",
+                policyScope="anchor", anchorId=anchor["anchorId"])
+            anchor_perm = _policy_record(
+                account, "permissionPolicies",
+                policyScope="anchor", anchorId=anchor["anchorId"])
+            occ_vis = _policy_record(
+                account, "visibilityPolicies",
+                policyScope="memberPlacement",
+                anchorId=anchor["anchorId"],
+                memberId=occ["memberId"])
+            occ_perm = _policy_record(
+                account, "permissionPolicies",
+                policyScope="memberPlacement",
+                anchorId=anchor["anchorId"],
+                memberId=occ["memberId"])
+            self.assertEqual(anchor_vis["visibilityMode"], expected["visibilityMode"])
+            self.assertEqual(anchor_vis["visibilityTypeId"], expected["visibilityTypeId"])
+            self.assertEqual(anchor_perm["permissionMode"], expected["permissionMode"])
+            self.assertEqual(anchor_perm["permissionCode"], expected["permissionCode"])
+            self.assertEqual(occ_vis["visibilityMode"], expected["visibilityMode"])
+            self.assertEqual(occ_vis["visibilityTypeId"], expected["visibilityTypeId"])
+            self.assertEqual(occ_perm["permissionMode"], expected["permissionMode"])
+            self.assertEqual(occ_perm["permissionCode"], expected["permissionCode"])
         self.assertEqual(
-            {key: only_you["account"]["anchors"][0][key] for key in expected},
-            {key: legacy["account"]["anchors"][0][key] for key in expected},
+            only_you["account"]["visibilityPolicies"],
+            legacy["account"]["visibilityPolicies"],
         )
         self.assertEqual(
-            {key: only_you["account"]["tree"][0]["members"][0][key] for key in expected},
-            {key: legacy["account"]["tree"][0]["members"][0][key] for key in expected},
+            only_you["account"]["permissionPolicies"],
+            legacy["account"]["permissionPolicies"],
         )
 
     def test_feed_rejects_invalid_pluralbridge_policies(self):

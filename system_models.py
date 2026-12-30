@@ -4,12 +4,15 @@
 Each of the twelve canonical configurations is a compact Python spec
 (`spec_001` … `spec_012`). `assemble` expands a spec into one hierarchical
 account: shared members/notes/fields/anchors, a containment `tree`, optional
-global-definition `relationships`, and optional `frontHistory`.
+global-definition `relationships`, independent `visibilityPolicies` and
+`permissionPolicies` collections, and optional `frontHistory`.
 
 Spec tuples such as `system_links`, `system_placements`, `group_memberships`,
 and `account_placements` are generation input. They are not copied into the
 serialized JSON. The tree is nesting; graph relationships are a separate
 account-level collection that references global type 1 and type 2 definitions.
+Visibility and permission values live in two independent account-level
+collections keyed by policyScope.
 
 This is generation, not JSON embedding: anchors, tree nodes, identifier
 references, inherit policies, and member-wide fronting are created
@@ -55,6 +58,7 @@ REQUIRED_TOP_LEVEL = ("account", "audit", "pluralBridgeExport", "provenance")
 REQUIRED_ACCOUNT_FIELDS = (
     "accountId", "displayName", "email", "status", "username",
     "members", "anchors", "tree",
+    "visibilityPolicies", "permissionPolicies",
 )
 OPTIONAL_ACCOUNT_ARRAYS = (
     "notes", "customFields", "relationships", "frontHistory",
@@ -65,8 +69,22 @@ REMOVED_ACCOUNT_COLLECTIONS = (
 )
 ACCOUNT_COLLECTION_ORDER = (
     "members", "notes", "customFields",
-    "anchors", "tree", "relationships", "frontHistory",
+    "anchors", "tree", "relationships",
+    "visibilityPolicies", "permissionPolicies",
+    "frontHistory",
 )
+POLICY_COLLECTIONS = ("visibilityPolicies", "permissionPolicies")
+POLICY_SCOPES = (
+    "anchor", "memberPlacement", "myselfRelationship", "otherRelationship",
+)
+VISIBILITY_VALUE_KEYS = ("visibilityMode", "visibilityTypeId")
+PERMISSION_VALUE_KEYS = ("permissionMode", "permissionCode")
+POLICY_OWNER_KEYS = {
+    "anchor": ("anchorId",),
+    "memberPlacement": ("anchorId", "memberId"),
+    "myselfRelationship": ("sourceObjectType", "sourceObjectId"),
+    "otherRelationship": ("relationshipId",),
+}
 # PluralBridge API policy contract. Unset and inherit require null values.
 # Explicit visibility accepts catalog IDs 1, 2, 3, 5, 6, 7, 8, 9.
 # ID 4 Selected people remains reserved. Type 3 and type 4 definitions stay
@@ -148,7 +166,6 @@ RELATIONSHIP_ANCHOR_TYPES = tuple(ANCHOR_ID_FIELDS)
 RELATIONSHIP_KEYS = (
     "relationshipId", "customFieldTypeCode", "relationshipTypeCode",
     "sourceObjectType", "sourceObjectId", "targetObjectType", "targetObjectId",
-    "visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode",
 )
 FEED_RELATIONSHIP_KEYS = ("sourceAnchorId", "fieldId", "targetAnchorId")
 
@@ -404,11 +421,102 @@ def policy_error(rec, where):
     return None
 
 
+def visibility_fields(policy):
+    """The two visibility values from a combined or visibility policy record."""
+    return {
+        "visibilityMode": policy["visibilityMode"],
+        "visibilityTypeId": policy["visibilityTypeId"],
+    }
+
+
+def permission_fields(policy):
+    """The two permission values from a combined or permission policy record."""
+    return {
+        "permissionMode": policy["permissionMode"],
+        "permissionCode": policy["permissionCode"],
+    }
+
+
+def visibility_error(rec, where):
+    """Return an error string when visibility mode and type ID are inconsistent."""
+    probe = inherit_policy()
+    probe.update({key: rec.get(key) for key in VISIBILITY_VALUE_KEYS})
+    return policy_error(probe, where)
+
+
+def permission_error(rec, where):
+    """Return an error string when permission mode and code are inconsistent."""
+    probe = inherit_policy()
+    probe.update({key: rec.get(key) for key in PERMISSION_VALUE_KEYS})
+    return policy_error(probe, where)
+
+
+def policy_owner_key(rec):
+    """Stable owner identity for one visibility or permission policy record."""
+    scope = rec.get("policyScope")
+    keys = POLICY_OWNER_KEYS.get(scope)
+    if keys is None:
+        return None
+    return (scope,) + tuple(rec.get(key) for key in keys)
+
+
+def _policy_owner_record(scope, **owner):
+    rec = {"policyScope": scope}
+    rec.update(owner)
+    return rec
+
+
+def emit_policy_collections(anchors, tree, relationships, owner_policies):
+    """Build deterministic visibility and permission collections from owner policies.
+
+    Order is anchors, then tree placements, then Myself sources in first-seen
+    type 1 order, then Other rows. Missing owners default to inherit.
+    """
+    visibility = []
+    permission = []
+
+    def add(owner):
+        policy = owner_policies.get(policy_owner_key(owner), inherit_policy())
+        vis = dict(owner)
+        vis.update(visibility_fields(policy))
+        perm = dict(owner)
+        perm.update(permission_fields(policy))
+        visibility.append(vis)
+        permission.append(perm)
+
+    for anchor in anchors:
+        add(_policy_owner_record("anchor", anchorId=anchor["anchorId"]))
+    seen_placements = set()
+    for node in walk_tree(tree):
+        for occ in node.get("members") or []:
+            pair = (node["anchorId"], occ["memberId"])
+            assert pair not in seen_placements, (
+                f"duplicate member placement {occ['memberId']} under {node['anchorId']}")
+            seen_placements.add(pair)
+            add(_policy_owner_record(
+                "memberPlacement", anchorId=node["anchorId"], memberId=occ["memberId"]))
+    seen_myself = set()
+    for rec in relationships:
+        if rec.get("customFieldTypeCode") == 1:
+            source = (rec["sourceObjectType"], rec["sourceObjectId"])
+            if source in seen_myself:
+                continue
+            seen_myself.add(source)
+            add(_policy_owner_record(
+                "myselfRelationship",
+                sourceObjectType=source[0],
+                sourceObjectId=source[1],
+            ))
+        elif rec.get("customFieldTypeCode") == 2:
+            add(_policy_owner_record(
+                "otherRelationship", relationshipId=rec["relationshipId"]))
+    return visibility, permission
+
+
 def _ensure_policy(rec):
     """Add inherit policy fields without overwriting a supplied policy.
 
-    Applied to anchors and tree member occurrences. Notes, shared members,
-    and type 5/6 fields do not receive these keys.
+    Used for combined generation input. Serialized owners do not keep these keys.
     """
     if all(key not in rec for key in POLICY_KEYS):
         apply_policy(rec)
@@ -469,7 +577,10 @@ def _shape_anchor(rec, object_type, tags=None, note_ids=None):
     Feed imports may still record noteIds on the anchor that cited the note.
     """
     id_field = ANCHOR_ID_FIELDS[object_type]
-    payload = {k: v for k, v in rec.items() if k != id_field}
+    payload = {
+        k: v for k, v in rec.items()
+        if k != id_field and k not in POLICY_KEYS and k not in LEGACY_POLICY_KEYS
+    }
     out = {"anchorId": rec[id_field], "objectType": object_type}
     for key in sorted(payload):
         out[key] = payload[key]
@@ -477,7 +588,7 @@ def _shape_anchor(rec, object_type, tags=None, note_ids=None):
         out["noteIds"] = list(note_ids)
     if tags:
         out["tags"] = list(tags)
-    return _ensure_policy(out)
+    return out
 
 
 def _shape_member(rec, note_ids, fronting):
@@ -492,11 +603,11 @@ def _shape_member(rec, note_ids, fronting):
 
 
 def _member_occ(member_id, tags=None):
-    """Tree occurrence of a shared member. Settings belong here; identity stays on account.members."""
+    """Tree occurrence of a shared member. Policies live in the account collections."""
     occ = {"memberId": member_id}
     if tags:
         occ["tags"] = list(tags)
-    return _ensure_policy(occ)
+    return occ
 
 
 def _canonical_relationship_policy(rel, relationship_id):
@@ -523,8 +634,11 @@ def _shape_canonical_relationship(rel, index):
         "targetObjectType": rel.get("targetObjectType"),
         "targetObjectId": rel.get("targetObjectId"),
     }
-    rec.update(_canonical_relationship_policy(rel, relationship_id))
-    extra = [key for key in rel if key not in RELATIONSHIP_KEYS]
+    _canonical_relationship_policy(rel, relationship_id)
+    extra = [
+        key for key in rel
+        if key not in RELATIONSHIP_KEYS and key not in POLICY_KEYS
+    ]
     assert not extra, (
         f"relationship {rec['relationshipId']}: unexpected properties {extra}")
     return rec
@@ -594,7 +708,8 @@ def assemble(spec):
     Note ownership is
     NOTE_OWNERS: each noteId is listed on exactly one member. Fronting is derived from current front-history
     events unless `explicit_fronting` is present (Example 12). Empty optional
-    collections are omitted; members, anchors, and tree are always emitted.
+    collections are omitted; members, anchors, tree, visibilityPolicies, and
+    permissionPolicies are always emitted.
     """
     account_rec = spec["account"]
     systems = list(spec.get("systems", []))
@@ -733,6 +848,30 @@ def assemble(spec):
         for i, rel in enumerate(spec.get("relationships", []), 1)
     ]
 
+    owner_policies = {}
+    for rec, shaped in zip(systems + groups + places, anchors):
+        policy = policy_fields(rec)
+        error = policy_error(policy, f"{example_id}: anchor {shaped['anchorId']}")
+        assert error is None, error
+        owner_policies[("anchor", shaped["anchorId"])] = policy
+    for node in walk_tree(tree):
+        for occ in node.get("members") or []:
+            owner_policies[("memberPlacement", node["anchorId"], occ["memberId"])] = inherit_policy()
+    myself_policies = {}
+    for rel, shaped in zip(spec.get("relationships", []), relationships):
+        policy = _canonical_relationship_policy(rel, shaped["relationshipId"])
+        if shaped["customFieldTypeCode"] == 1:
+            source = (shaped["sourceObjectType"], shaped["sourceObjectId"])
+            previous = myself_policies.get(source)
+            assert previous is None or previous == policy, (
+                f"{example_id}: Myself policies on {source[0]} {source[1]} must be shared")
+            myself_policies[source] = policy
+            owner_policies[("myselfRelationship", source[0], source[1])] = policy
+        else:
+            owner_policies[("otherRelationship", shaped["relationshipId"])] = policy
+    visibility_policies, permission_policies = emit_policy_collections(
+        anchors, tree, relationships, owner_policies)
+
     account_obj = {
         "config": dict(CANONICAL_AVATAR_CONFIG),
         "accountId": account_rec["accountId"],
@@ -748,11 +887,16 @@ def assemble(spec):
         "anchors": anchors,
         "tree": tree,
         "relationships": relationships,
+        "visibilityPolicies": visibility_policies,
+        "permissionPolicies": permission_policies,
         "frontHistory": shaped_fronts,
     }
     # Omit empty optional arrays. privacyBuckets/visibilityScopes/memberships are never copied.
     for key in ACCOUNT_COLLECTION_ORDER:
-        if key in ("members", "anchors", "tree") or collections[key]:
+        if key in (
+            "members", "anchors", "tree",
+            "visibilityPolicies", "permissionPolicies",
+        ) or collections[key]:
             account_obj[key] = collections[key]
 
     header = {
@@ -1664,6 +1808,12 @@ def walk_tree(nodes):
         yield from walk_tree(node.get("children"))
 
 
+def _strip_embedded_policies(rec):
+    for key in POLICY_KEYS:
+        rec.pop(key, None)
+    return rec
+
+
 def _tree_index(export):
     return {node["anchorId"]: node for node in walk_tree(_acct(export).get("tree"))}
 
@@ -1724,6 +1874,9 @@ def validate_schema(export, name="export"):
         assert key in account, f"{name}: account missing {key}"
     for key in ("members", "anchors", "tree"):
         assert isinstance(account[key], list), f"{name}: account.{key} must be an array"
+    for key in POLICY_COLLECTIONS:
+        assert isinstance(account[key], list), f"{name}: account.{key} must be an array"
+        assert account[key], f"{name}: account.{key} must not be empty"
     for key in OPTIONAL_ACCOUNT_ARRAYS:
         if key in account:
             assert isinstance(account[key], list), f"{name}: account.{key} must be an array"
@@ -1735,7 +1888,7 @@ def validate_schema(export, name="export"):
     for anchor in account["anchors"]:
         assert "permissionIds" not in anchor and "visibilityIds" not in anchor, (
             f"{name}: anchors must not carry permissionIds/visibilityIds")
-        _assert_policy(anchor, name, f"anchor {anchor.get('anchorId')}")
+        _assert_no_policy(anchor, name, f"anchor {anchor.get('anchorId')}")
 
 
 def validate_unique_memberships(export, name="export"):
@@ -1828,10 +1981,12 @@ def validate_references(export, name="export"):
     for anchor in account["anchors"]:
         assert "fieldIds" not in anchor, (
             f"{name}: anchor {anchor['anchorId']} fieldIds is not allowed")
+        _assert_no_policy(anchor, name, f"anchor {anchor['anchorId']}")
         for nid in anchor.get("noteIds") or []:
             assert nid in note_ids, f"{name}: anchor {anchor['anchorId']} note {nid} missing"
 
     seen_tree = []
+    seen_placements = set()
     for node in walk_tree(account["tree"]):
         assert node["anchorId"] in anchor_ids, f"{name}: tree anchor {node['anchorId']} missing"
         assert node["anchorId"] not in seen_tree, f"{name}: tree repeats anchor {node['anchorId']}"
@@ -1840,7 +1995,11 @@ def validate_references(export, name="export"):
             assert occ["memberId"] in member_ids, (
                 f"{name}: tree member {occ['memberId']} missing from shared members")
             assert "fronting" not in occ, f"{name}: fronting belongs on shared members, not tree occurrences"
-            _assert_policy(occ, name, f"tree occurrence {occ['memberId']} under {node['anchorId']}")
+            _assert_no_policy(occ, name, f"tree occurrence {occ['memberId']} under {node['anchorId']}")
+            pair = (node["anchorId"], occ["memberId"])
+            assert pair not in seen_placements, (
+                f"{name}: duplicate member placement {occ['memberId']} under {node['anchorId']}")
+            seen_placements.add(pair)
 
 
 def validate_topology(export, name="export"):
@@ -2115,6 +2274,7 @@ def validate_canonical_relationships(export, name="export"):
         assert not missing, f"{name}: relationship {rid} missing {', '.join(missing)}"
         extra = [key for key in rec if key not in RELATIONSHIP_KEYS]
         assert not extra, f"{name}: relationship {rid} has unexpected keys {extra}"
+        _assert_no_policy(rec, name, f"relationship {rid}")
         code = rec["customFieldTypeCode"]
         type_code = rec["relationshipTypeCode"]
         assert type(code) is int and code in RELATIONSHIP_TYPE_CODES, (
@@ -2131,7 +2291,6 @@ def validate_canonical_relationships(export, name="export"):
             f"{name}: relationship {rid} sourceObjectId must be an id")
         assert _endpoint_exists(members, anchors, source_type, source_id), (
             f"{name}: relationship {rid} source {source_type} {source_id} missing")
-        _assert_policy(rec, name, f"relationship {rid}")
         if code == 1:
             assert rec["targetObjectType"] is None and rec["targetObjectId"] is None, (
                 f"{name}: relationship {rid} Type 1 requires a null target")
@@ -2161,16 +2320,118 @@ def validate_canonical_relationships(export, name="export"):
             f"{name}: relationship {rid} duplicate directed pair")
         directed_pairs.add(pair)
 
-    myself_policies = {}
+
+def _expected_policy_owners(account):
+    """Applicable policy owners in emission order, plus placement uniqueness."""
+    owners = []
+    for anchor in account["anchors"]:
+        owners.append(("anchor", anchor["anchorId"]))
+    seen_placements = set()
+    for node in walk_tree(account["tree"]):
+        for occ in node.get("members") or []:
+            pair = (node["anchorId"], occ["memberId"])
+            assert pair not in seen_placements, (
+                f"duplicate member placement {occ['memberId']} under {node['anchorId']}")
+            seen_placements.add(pair)
+            owners.append(("memberPlacement", node["anchorId"], occ["memberId"]))
+    seen_myself = set()
+    other_ids = set()
+    myself_sources = set()
     for rec in account.get("relationships") or []:
-        if rec.get("customFieldTypeCode") != 1:
-            continue
-        source = (rec["sourceObjectType"], rec["sourceObjectId"])
-        policy = tuple(rec[key] for key in POLICY_KEYS)
-        previous = myself_policies.get(source)
-        assert previous is None or previous == policy, (
-            f"{name}: Myself policies on {source[0]} {source[1]} must be shared across type 1 rows")
-        myself_policies[source] = policy
+        if rec.get("customFieldTypeCode") == 1:
+            source = (rec["sourceObjectType"], rec["sourceObjectId"])
+            myself_sources.add(source)
+            if source not in seen_myself:
+                seen_myself.add(source)
+                owners.append(("myselfRelationship", source[0], source[1]))
+        elif rec.get("customFieldTypeCode") == 2:
+            other_ids.add(rec["relationshipId"])
+            owners.append(("otherRelationship", rec["relationshipId"]))
+    return owners, myself_sources, other_ids
+
+
+def _assert_policy_record(rec, name, collection, value_keys, error_fn):
+    assert isinstance(rec, dict), f"{name}: {collection} record must be an object"
+    scope = rec.get("policyScope")
+    assert scope in POLICY_SCOPES, f"{name}: {collection} has unsupported policyScope {scope!r}"
+    owner_keys = POLICY_OWNER_KEYS[scope]
+    expected = ("policyScope",) + owner_keys + value_keys
+    missing = [key for key in expected if key not in rec]
+    assert not missing, f"{name}: {collection} missing {', '.join(missing)}"
+    extra = [key for key in rec if key not in expected]
+    assert not extra, f"{name}: {collection} has unexpected keys {extra}"
+    for key in POLICY_KEYS + LEGACY_POLICY_KEYS:
+        if key not in value_keys:
+            assert key not in rec, f"{name}: {collection} must not carry {key}"
+    error = error_fn(rec, f"{name}: {collection} {policy_owner_key(rec)}")
+    assert error is None, error
+    for key in owner_keys:
+        value = rec[key]
+        assert isinstance(value, str) and value, (
+            f"{name}: {collection} {key} must be a non-empty string")
+
+
+def validate_policies(export, name="export"):
+    """Visibility and permission collections: ownership, references, uniqueness, and values."""
+    account = _acct(export)
+    expected, myself_sources, other_ids = _expected_policy_owners(account)
+    expected_set = set(expected)
+    member_ids = ids_in(account["members"], "memberId")
+    anchor_ids = ids_in(account["anchors"], "anchorId")
+    members, anchors = _relationship_endpoint_ids(account)
+    relationship_ids = {
+        rec["relationshipId"] for rec in account.get("relationships") or []
+    }
+    placements = {
+        (node["anchorId"], occ["memberId"])
+        for node in walk_tree(account["tree"])
+        for occ in node.get("members") or []
+    }
+
+    def check_owner(rec, collection):
+        scope = rec["policyScope"]
+        if scope == "anchor":
+            assert rec["anchorId"] in anchor_ids, (
+                f"{name}: {collection} anchor {rec['anchorId']} missing")
+        elif scope == "memberPlacement":
+            assert rec["anchorId"] in anchor_ids, (
+                f"{name}: {collection} placement anchor {rec['anchorId']} missing")
+            assert rec["memberId"] in member_ids, (
+                f"{name}: {collection} placement member {rec['memberId']} missing")
+            assert (rec["anchorId"], rec["memberId"]) in placements, (
+                f"{name}: {collection} placement {rec['memberId']} under {rec['anchorId']} missing")
+        elif scope == "myselfRelationship":
+            source = (rec["sourceObjectType"], rec["sourceObjectId"])
+            assert rec["sourceObjectType"] in RELATIONSHIP_ENDPOINT_TYPES, (
+                f"{name}: {collection} Myself sourceObjectType is invalid")
+            assert _endpoint_exists(members, anchors, source[0], source[1]), (
+                f"{name}: {collection} Myself source {source[0]} {source[1]} missing")
+            assert source in myself_sources, (
+                f"{name}: {collection} Myself source {source[0]} {source[1]} has no type 1 row")
+        else:
+            assert rec["relationshipId"] in relationship_ids, (
+                f"{name}: {collection} relationship {rec['relationshipId']} missing")
+            assert rec["relationshipId"] in other_ids, (
+                f"{name}: {collection} relationship {rec['relationshipId']} is not a type 2 row")
+
+    for collection, value_keys, error_fn in (
+        ("visibilityPolicies", VISIBILITY_VALUE_KEYS, visibility_error),
+        ("permissionPolicies", PERMISSION_VALUE_KEYS, permission_error),
+    ):
+        rows = account[collection]
+        seen = []
+        for rec in rows:
+            _assert_policy_record(rec, name, collection, value_keys, error_fn)
+            check_owner(rec, collection)
+            key = policy_owner_key(rec)
+            assert key not in seen, f"{name}: duplicate {collection} owner {key}"
+            seen.append(key)
+        missing = [owner for owner in expected if owner not in seen]
+        extra = [owner for owner in seen if owner not in expected_set]
+        assert not missing, f"{name}: {collection} missing owners {missing}"
+        assert not extra, f"{name}: {collection} has invalid owners {extra}"
+        assert seen == expected, (
+            f"{name}: {collection} owner order must follow anchors, placements, Myself sources, and Other rows")
 
 
 def validate_member_note_ownership(export, name="export"):
@@ -2202,6 +2463,7 @@ def validate_export(export, name="export"):
     validate_custom_field_ownership(export, name)
     validate_owned_field_records(export, name)
     validate_canonical_relationships(export, name)
+    validate_policies(export, name)
     validate_member_note_ownership(export, name)
     validate_topology(export, name)
 

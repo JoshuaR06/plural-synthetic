@@ -27,7 +27,14 @@ ROOT = Path(__file__).resolve().parent
 FIXTURES = ROOT / "fixtures" / "pluralbridge-system-models"
 SAMPLE_OUTPUT = ROOT / "sample-output" / "pluralbridge-system-models"
 INHERIT_POLICY = system_models.inherit_policy()
-OCCURRENCE_KEYS = {"memberId", *system_models.POLICY_KEYS}
+OCCURRENCE_KEYS = {"memberId"}
+VISIBILITY_INHERIT = {"visibilityMode": "inherit", "visibilityTypeId": None}
+PERMISSION_INHERIT = {"permissionMode": "inherit", "permissionCode": None}
+
+
+def _assert_no_embedded_policy(test, rec):
+    for key in system_models.POLICY_KEYS + ("visibility", "permissions"):
+        test.assertNotIn(key, rec)
 
 
 def _assert_inherit_policy(test, rec):
@@ -35,6 +42,27 @@ def _assert_inherit_policy(test, rec):
         test.assertEqual(rec[key], value)
     test.assertNotIn("visibility", rec)
     test.assertNotIn("permissions", rec)
+
+
+def _policy_record(account, collection, **owner):
+    matches = [
+        rec for rec in account[collection]
+        if all(rec.get(key) == value for key, value in owner.items())
+    ]
+    if len(matches) != 1:
+        raise AssertionError(f"{collection} owner {owner} matched {len(matches)} records")
+    return matches[0]
+
+
+def _combined_policy(account, **owner):
+    vis = _policy_record(account, "visibilityPolicies", **owner)
+    perm = _policy_record(account, "permissionPolicies", **owner)
+    return {
+        "visibilityMode": vis["visibilityMode"],
+        "visibilityTypeId": vis["visibilityTypeId"],
+        "permissionMode": perm["permissionMode"],
+        "permissionCode": perm["permissionCode"],
+    }
 
 
 class SystemModelGenerationTests(unittest.TestCase):
@@ -60,6 +88,8 @@ class SystemModelGenerationTests(unittest.TestCase):
                 self.assertIn("members", account)
                 self.assertIn("anchors", account)
                 self.assertIn("tree", account)
+                self.assertIn("visibilityPolicies", account)
+                self.assertIn("permissionPolicies", account)
                 self.assertNotIn("accounts", obj)
                 self.assertNotIn("systems", obj)
                 for key in system_models.REMOVED_ACCOUNT_COLLECTIONS:
@@ -184,10 +214,16 @@ class SystemModelGenerationTests(unittest.TestCase):
         self.assertEqual(shape_field["rank"], 1)
         self.assertNotIn("visibility", shape_field)
         self.assertNotIn("permissions", shape_field)
-        explicit = shape["account"]["tree"][0]["members"][0]
+        explicit_occ = shape["account"]["tree"][0]["members"][0]
+        _assert_no_embedded_policy(self, explicit_occ)
+        explicit = _policy_record(
+            shape["account"], "visibilityPolicies",
+            policyScope="memberPlacement", anchorId="place-Hub", memberId="member-A")
         self.assertEqual(explicit["visibilityMode"], "explicit")
         self.assertEqual(explicit["visibilityTypeId"], 1)
-        _assert_inherit_policy(self, shape["account"]["anchors"][0])
+        _assert_no_embedded_policy(self, shape["account"]["anchors"][0])
+        _assert_inherit_policy(self, _combined_policy(
+            shape["account"], policyScope="anchor", anchorId="place-Hub"))
 
         preserved = {
             "visibilityMode": "explicit",
@@ -220,12 +256,20 @@ class SystemModelGenerationTests(unittest.TestCase):
                     for key in system_models.POLICY_KEYS:
                         self.assertNotIn(key, rec)
                 for rec in account["anchors"]:
-                    _assert_inherit_policy(self, rec)
+                    _assert_no_embedded_policy(self, rec)
                 for rec in account.get("relationships") or []:
-                    _assert_inherit_policy(self, rec)
+                    _assert_no_embedded_policy(self, rec)
+                for rec in account["visibilityPolicies"]:
+                    self.assertEqual(rec["visibilityMode"], "inherit")
+                    self.assertIsNone(rec["visibilityTypeId"])
+                    self.assertNotIn("permissionMode", rec)
+                for rec in account["permissionPolicies"]:
+                    self.assertEqual(rec["permissionMode"], "inherit")
+                    self.assertIsNone(rec["permissionCode"])
+                    self.assertNotIn("visibilityMode", rec)
                 for node in system_models.walk_tree(account["tree"]):
                     for occ in node.get("members") or []:
-                        _assert_inherit_policy(self, occ)
+                        _assert_no_embedded_policy(self, occ)
                         self.assertNotIn("fronting", occ)
                 for member in account["members"]:
                     self.assertNotIn("visibility", member)
@@ -270,7 +314,6 @@ class SystemModelGenerationTests(unittest.TestCase):
                     tree = system_models._tree_index(obj)
                     tree["group-002"]["members"] = [{
                         "memberId": "member-001",
-                        **system_models.inherit_policy(),
                     }]
                 else:
                     obj["account"]["tree"].append(dict(obj["account"]["tree"][0]))
@@ -343,7 +386,7 @@ class SystemModelGenerationTests(unittest.TestCase):
             self.assertIsNone(rec["targetObjectType"])
             self.assertIsNone(rec["targetObjectId"])
             self.assertEqual(list(rec), RELATIONSHIP_KEY_ORDER)
-            _assert_inherit_policy(self, rec)
+            _assert_no_embedded_policy(self, rec)
 
         ex8 = self.exports["example-008-archived-system.json"]
         labels8 = system_models._rel_labels(ex8)
@@ -626,9 +669,13 @@ def _strip_policy_fields(export):
 
     account = export["account"]
     strip(account)
+    account.pop("visibilityPolicies", None)
+    account.pop("permissionPolicies", None)
     for rec in account.get("notes") or []:
         strip(rec)
     for rec in account.get("anchors") or []:
+        strip(rec)
+    for rec in account.get("relationships") or []:
         strip(rec)
     for node in system_models.walk_tree(account.get("tree")):
         for occ in node.get("members") or []:
@@ -905,7 +952,10 @@ class CustomFieldOwnershipTests(unittest.TestCase):
                 for f in _owned_fields(obj):
                     self.assertEqual(list(f), OWNED_FIELD_KEY_ORDER)
         keys = list(self.exports[EXAMPLE_012]["account"])
-        self.assertEqual(keys[keys.index("members"):], ["members", "customFields", "anchors", "tree"])
+        self.assertEqual(
+            keys[keys.index("members"):],
+            ["members", "customFields", "anchors", "tree", "visibilityPolicies", "permissionPolicies"],
+        )
 
 
 class MemberCustomFieldRecordTests(unittest.TestCase):
@@ -1340,9 +1390,7 @@ class AnchorCustomFieldRecordTests(unittest.TestCase):
 
 
 def _inherit_relationship(**fields):
-    rec = system_models.inherit_policy()
-    rec.update(fields)
-    return rec
+    return dict(fields)
 
 
 class RelationshipRecordTests(unittest.TestCase):
@@ -1590,7 +1638,7 @@ class RelationshipRecordTests(unittest.TestCase):
             self.assertNotIn("sourceAnchorId", rec)
             self.assertNotIn("fieldId", rec)
             self.assertNotIn("targetAnchorId", rec)
-            _assert_inherit_policy(self, rec)
+            _assert_no_embedded_policy(self, rec)
 
     def test_relationship_generation_is_deterministic(self):
         again = generate_system_models()
@@ -1616,14 +1664,14 @@ class RelationshipRecordTests(unittest.TestCase):
 
     def test_shape_defaults_omitted_policies_to_inherit(self):
         shaped = system_models._shape_canonical_relationship(self._spec_relationship(), 1)
-        _assert_inherit_policy(self, shaped)
+        _assert_no_embedded_policy(self, shaped)
         self.assertEqual(list(shaped), RELATIONSHIP_KEY_ORDER)
 
     def test_shape_accepts_explicit_inherit_policies(self):
         spec = self._spec_relationship()
         spec.update(system_models.inherit_policy())
         shaped = system_models._shape_canonical_relationship(spec, 1)
-        _assert_inherit_policy(self, shaped)
+        _assert_no_embedded_policy(self, shaped)
         self.assertEqual(
             {key: spec[key] for key in system_models.POLICY_KEYS},
             system_models.inherit_policy(),
@@ -1651,14 +1699,24 @@ class RelationshipRecordTests(unittest.TestCase):
         omitted = system_models.spec_004()
         assembled = system_models.assemble(omitted)
         for rec in assembled["account"]["relationships"]:
-            _assert_inherit_policy(self, rec)
+            _assert_no_embedded_policy(self, rec)
+            _assert_inherit_policy(self, _combined_policy(
+                assembled["account"],
+                policyScope="otherRelationship",
+                relationshipId=rec["relationshipId"],
+            ))
 
         supplied = system_models.spec_004()
         for rec in supplied["relationships"]:
             rec.update(system_models.inherit_policy())
         assembled = system_models.assemble(supplied)
         for rec in assembled["account"]["relationships"]:
-            _assert_inherit_policy(self, rec)
+            _assert_no_embedded_policy(self, rec)
+            _assert_inherit_policy(self, _combined_policy(
+                assembled["account"],
+                policyScope="otherRelationship",
+                relationshipId=rec["relationshipId"],
+            ))
 
     def test_assemble_rejects_unsupported_policies(self):
         spec = system_models.spec_004()
@@ -1685,8 +1743,8 @@ class RelationshipRecordTests(unittest.TestCase):
     def test_stored_records_reject_unsupported_policies(self):
         for patch, needle in (
             ({"visibility": {"mode": "explicit", "value": "self"}}, "visibility"),
-            ({"permissionMode": "unset", "permissionCode": "viewer"}, "null permissionCode"),
-            ({"visibilityMode": "explicit", "visibilityTypeId": 4}, "explicit visibility"),
+            ({"permissionMode": "unset", "permissionCode": "viewer"}, "permissionMode"),
+            ({"visibilityMode": "explicit", "visibilityTypeId": 4}, "visibilityMode"),
         ):
             with self.subTest(patch=patch):
                 obj = self._copy(EXAMPLE_004)
@@ -1772,7 +1830,16 @@ class PolicyContractTests(unittest.TestCase):
             with self.subTest(policy=policy):
                 self.assertIsNone(system_models.policy_error(policy, "probe"))
                 obj = self._copy()
-                obj["account"]["anchors"][0].update(policy)
+                vis = _policy_record(
+                    obj["account"], "visibilityPolicies",
+                    policyScope="anchor", anchorId=obj["account"]["anchors"][0]["anchorId"])
+                perm = _policy_record(
+                    obj["account"], "permissionPolicies",
+                    policyScope="anchor", anchorId=obj["account"]["anchors"][0]["anchorId"])
+                vis["visibilityMode"] = policy["visibilityMode"]
+                vis["visibilityTypeId"] = policy["visibilityTypeId"]
+                perm["permissionMode"] = policy["permissionMode"]
+                perm["permissionCode"] = policy["permissionCode"]
                 system_models.validate_export(obj, "valid-anchor-policy")
 
     def test_invalid_policy_modes_and_values(self):
@@ -1798,18 +1865,34 @@ class PolicyContractTests(unittest.TestCase):
                 self.assertIsNotNone(error)
                 self.assertIn(needle, error)
                 obj = self._copy()
-                obj["account"]["anchors"][0].update(patch)
+                vis = _policy_record(
+                    obj["account"], "visibilityPolicies",
+                    policyScope="anchor", anchorId=obj["account"]["anchors"][0]["anchorId"])
+                perm = _policy_record(
+                    obj["account"], "permissionPolicies",
+                    policyScope="anchor", anchorId=obj["account"]["anchors"][0]["anchorId"])
+                if "visibility" in patch or "visibilityMode" in patch or "visibilityTypeId" in patch:
+                    vis.update({key: patch[key] for key in patch if key.startswith("visibility")})
+                if "permissions" in patch or "permissionMode" in patch or "permissionCode" in patch:
+                    perm.update({key: patch[key] for key in patch if key.startswith("permission")})
                 with self.assertRaises(AssertionError) as caught:
                     system_models.validate_export(obj, "invalid-anchor-policy")
-                self.assertIn(needle, str(caught.exception))
+                self.assertTrue(
+                    needle in str(caught.exception) or "unexpected keys" in str(caught.exception)
+                    or "must not carry" in str(caught.exception)
+                )
 
     def test_policy_ownership(self):
         obj = self._copy()
         account = obj["account"]
         for key in system_models.POLICY_KEYS:
             self.assertNotIn(key, account)
+        scopes = {rec["policyScope"] for rec in account["visibilityPolicies"]}
+        self.assertEqual(scopes, {"anchor", "memberPlacement"})
         for rec in account["anchors"]:
-            system_models._assert_policy(rec, "owner", rec["anchorId"])
+            _assert_no_embedded_policy(self, rec)
+            _policy_record(account, "visibilityPolicies", policyScope="anchor", anchorId=rec["anchorId"])
+            _policy_record(account, "permissionPolicies", policyScope="anchor", anchorId=rec["anchorId"])
         for rec in account["members"]:
             for key in system_models.POLICY_KEYS:
                 self.assertNotIn(key, rec)
@@ -1821,7 +1904,13 @@ class PolicyContractTests(unittest.TestCase):
                 self.assertNotIn(key, rec)
         for node in system_models.walk_tree(account["tree"]):
             for occ in node.get("members") or []:
-                system_models._assert_policy(occ, "owner", occ["memberId"])
+                _assert_no_embedded_policy(self, occ)
+                _policy_record(
+                    account, "visibilityPolicies",
+                    policyScope="memberPlacement",
+                    anchorId=node["anchorId"],
+                    memberId=occ["memberId"],
+                )
 
         account_policy = self._copy()
         account_policy["account"].update(system_models.inherit_policy())
@@ -1841,12 +1930,44 @@ class PolicyContractTests(unittest.TestCase):
             system_models.validate_export(note_policy, "note-policy")
         self.assertIn("note note-001 must not carry", str(caught.exception))
 
+        embedded_anchor = self._copy()
+        embedded_anchor["account"]["anchors"][0].update(system_models.inherit_policy())
+        with self.assertRaises(AssertionError) as caught:
+            system_models.validate_export(embedded_anchor, "anchor-embedded-policy")
+        self.assertIn("must not carry", str(caught.exception))
+
         missing_anchor = self._copy()
-        for key in system_models.POLICY_KEYS:
-            del missing_anchor["account"]["anchors"][0][key]
+        missing_anchor["account"]["visibilityPolicies"] = [
+            rec for rec in missing_anchor["account"]["visibilityPolicies"]
+            if not (rec["policyScope"] == "anchor" and rec["anchorId"] == missing_anchor["account"]["anchors"][0]["anchorId"])
+        ]
         with self.assertRaises(AssertionError) as caught:
             system_models.validate_export(missing_anchor, "anchor-missing-policy")
-        self.assertIn("missing", str(caught.exception))
+        self.assertIn("missing owners", str(caught.exception))
+
+    def test_all_four_policy_ownership_scopes(self):
+        myself = self._copy("example-007-evolving-uncertain-relationship.json")
+        other = self._copy("example-004-sibling-systems.json")
+        self.assertEqual(
+            {rec["policyScope"] for rec in myself["account"]["visibilityPolicies"]},
+            {"anchor", "memberPlacement", "myselfRelationship"},
+        )
+        self.assertEqual(
+            {rec["policyScope"] for rec in other["account"]["permissionPolicies"]},
+            {"anchor", "memberPlacement", "otherRelationship"},
+        )
+        myself_vis = [
+            rec for rec in myself["account"]["visibilityPolicies"]
+            if rec["policyScope"] == "myselfRelationship"
+        ]
+        self.assertEqual(len(myself_vis), 1)
+        self.assertEqual(myself_vis[0]["sourceObjectType"], "system")
+        self.assertEqual(myself_vis[0]["sourceObjectId"], "system-002")
+        other_ids = [
+            rec["relationshipId"] for rec in other["account"]["permissionPolicies"]
+            if rec["policyScope"] == "otherRelationship"
+        ]
+        self.assertEqual(other_ids, [rec["relationshipId"] for rec in other["account"]["relationships"]])
 
     def test_repeated_member_placements_keep_independent_policies(self):
         obj = self._copy()
@@ -1854,63 +1975,155 @@ class PolicyContractTests(unittest.TestCase):
         for node in system_models.walk_tree(obj["account"]["tree"]):
             for occ in node.get("members") or []:
                 if occ["memberId"] == "member-001":
-                    placements.append((node["anchorId"], occ))
-        self.assertEqual([anchor_id for anchor_id, _occ in placements],
-                         ["system-001", "group-001", "group-003"])
-        placements[0][1].update({
-            "visibilityMode": "explicit",
-            "visibilityTypeId": 1,
-            "permissionMode": "explicit",
-            "permissionCode": "viewer",
-        })
-        placements[1][1].update({
-            "visibilityMode": "explicit",
-            "visibilityTypeId": 5,
-            "permissionMode": "explicit",
-            "permissionCode": "editor",
-        })
+                    placements.append(node["anchorId"])
+        self.assertEqual(placements, ["system-001", "group-001", "group-003"])
+        first_vis = _policy_record(
+            obj["account"], "visibilityPolicies",
+            policyScope="memberPlacement", anchorId="system-001", memberId="member-001")
+        first_perm = _policy_record(
+            obj["account"], "permissionPolicies",
+            policyScope="memberPlacement", anchorId="system-001", memberId="member-001")
+        second_vis = _policy_record(
+            obj["account"], "visibilityPolicies",
+            policyScope="memberPlacement", anchorId="group-001", memberId="member-001")
+        second_perm = _policy_record(
+            obj["account"], "permissionPolicies",
+            policyScope="memberPlacement", anchorId="group-001", memberId="member-001")
+        first_vis.update({"visibilityMode": "explicit", "visibilityTypeId": 1})
+        first_perm.update({"permissionMode": "explicit", "permissionCode": "viewer"})
+        second_vis.update({"visibilityMode": "explicit", "visibilityTypeId": 5})
+        second_perm.update({"permissionMode": "explicit", "permissionCode": "editor"})
         system_models.validate_export(obj, "independent-placements")
         member = next(rec for rec in obj["account"]["members"] if rec["memberId"] == "member-001")
         for key in system_models.POLICY_KEYS:
             self.assertNotIn(key, member)
-        self.assertEqual(placements[0][1]["visibilityTypeId"], 1)
-        self.assertEqual(placements[1][1]["visibilityTypeId"], 5)
-        _assert_inherit_policy(self, placements[2][1])
+        self.assertEqual(first_vis["visibilityTypeId"], 1)
+        self.assertEqual(second_vis["visibilityTypeId"], 5)
+        _assert_inherit_policy(self, _combined_policy(
+            obj["account"],
+            policyScope="memberPlacement",
+            anchorId="group-003",
+            memberId="member-001",
+        ))
 
     def test_myself_policies_are_shared_by_source(self):
         obj = self._copy("example-007-evolving-uncertain-relationship.json")
         rows = obj["account"]["relationships"]
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0]["sourceObjectId"], rows[1]["sourceObjectId"])
-        rows[0].update({
-            "visibilityMode": "explicit",
-            "visibilityTypeId": 2,
-            "permissionMode": "explicit",
-            "permissionCode": "manager",
-        })
+        myself_vis = [
+            rec for rec in obj["account"]["visibilityPolicies"]
+            if rec["policyScope"] == "myselfRelationship"
+        ]
+        myself_perm = [
+            rec for rec in obj["account"]["permissionPolicies"]
+            if rec["policyScope"] == "myselfRelationship"
+        ]
+        self.assertEqual(len(myself_vis), 1)
+        self.assertEqual(len(myself_perm), 1)
+        myself_vis[0].update({"visibilityMode": "explicit", "visibilityTypeId": 2})
+        myself_perm[0].update({"permissionMode": "explicit", "permissionCode": "manager"})
+        system_models.validate_policies(obj, "myself-shared-ok")
+        duplicate = self._copy("example-007-evolving-uncertain-relationship.json")
+        duplicate["account"]["visibilityPolicies"].append(dict(myself_vis[0]))
         with self.assertRaises(AssertionError) as caught:
-            system_models.validate_canonical_relationships(obj, "myself-shared")
-        self.assertIn("must be shared across type 1 rows", str(caught.exception))
-        rows[1].update({
-            "visibilityMode": "explicit",
-            "visibilityTypeId": 2,
-            "permissionMode": "explicit",
-            "permissionCode": "manager",
-        })
-        system_models.validate_canonical_relationships(obj, "myself-shared-ok")
+            system_models.validate_policies(duplicate, "myself-duplicate")
+        self.assertIn("duplicate visibilityPolicies owner", str(caught.exception))
 
     def test_other_relationship_policies_belong_to_each_row(self):
         obj = self._copy("example-004-sibling-systems.json")
         rows = obj["account"]["relationships"]
         self.assertEqual(len(rows), 2)
-        rows[0].update({
-            "visibilityMode": "explicit",
-            "visibilityTypeId": 3,
-            "permissionMode": "explicit",
-            "permissionCode": "owner",
-        })
-        system_models.validate_canonical_relationships(obj, "other-row-policy")
-        _assert_inherit_policy(self, rows[1])
+        first_vis = _policy_record(
+            obj["account"], "visibilityPolicies",
+            policyScope="otherRelationship", relationshipId=rows[0]["relationshipId"])
+        first_perm = _policy_record(
+            obj["account"], "permissionPolicies",
+            policyScope="otherRelationship", relationshipId=rows[0]["relationshipId"])
+        first_vis.update({"visibilityMode": "explicit", "visibilityTypeId": 3})
+        first_perm.update({"permissionMode": "explicit", "permissionCode": "owner"})
+        system_models.validate_policies(obj, "other-row-policy")
+        _assert_inherit_policy(self, _combined_policy(
+            obj["account"],
+            policyScope="otherRelationship",
+            relationshipId=rows[1]["relationshipId"],
+        ))
+
+    def test_visibility_and_permission_collections_are_independent(self):
+        obj = self._copy()
+        vis = _policy_record(
+            obj["account"], "visibilityPolicies",
+            policyScope="anchor", anchorId=obj["account"]["anchors"][0]["anchorId"])
+        perm = _policy_record(
+            obj["account"], "permissionPolicies",
+            policyScope="anchor", anchorId=obj["account"]["anchors"][0]["anchorId"])
+        vis.update({"visibilityMode": "explicit", "visibilityTypeId": 8})
+        system_models.validate_export(obj, "independent-visibility")
+        self.assertEqual(perm["permissionMode"], "inherit")
+        self.assertIsNone(perm["permissionCode"])
+        perm.update({"permissionMode": "explicit", "permissionCode": "manager"})
+        system_models.validate_export(obj, "independent-permission")
+        self.assertEqual(vis["visibilityTypeId"], 8)
+        self.assertEqual(perm["permissionCode"], "manager")
+        for rec in obj["account"]["visibilityPolicies"]:
+            self.assertNotIn("permissionMode", rec)
+            self.assertNotIn("permissionCode", rec)
+        for rec in obj["account"]["permissionPolicies"]:
+            self.assertNotIn("visibilityMode", rec)
+            self.assertNotIn("visibilityTypeId", rec)
+
+    def test_relocated_canonical_policies_match_stage6_inherit_values(self):
+        for name, obj in self.exports.items():
+            with self.subTest(name=name):
+                account = obj["account"]
+                self.assertEqual(
+                    len(account["visibilityPolicies"]),
+                    len(account["permissionPolicies"]),
+                )
+                for vis, perm in zip(account["visibilityPolicies"], account["permissionPolicies"]):
+                    self.assertEqual(
+                        system_models.policy_owner_key(vis),
+                        system_models.policy_owner_key(perm),
+                    )
+                    _assert_inherit_policy(self, {
+                        "visibilityMode": vis["visibilityMode"],
+                        "visibilityTypeId": vis["visibilityTypeId"],
+                        "permissionMode": perm["permissionMode"],
+                        "permissionCode": perm["permissionCode"],
+                    })
+
+    def test_duplicate_and_invalid_policy_owners_are_rejected(self):
+        duplicate = self._copy()
+        duplicate["account"]["visibilityPolicies"].append(
+            dict(duplicate["account"]["visibilityPolicies"][0]))
+        with self.assertRaises(AssertionError) as caught:
+            system_models.validate_export(duplicate, "duplicate-policy")
+        self.assertIn("duplicate visibilityPolicies owner", str(caught.exception))
+
+        missing_owner = self._copy()
+        missing_owner["account"]["visibilityPolicies"][0]["anchorId"] = "system-999"
+        with self.assertRaises(AssertionError) as caught:
+            system_models.validate_export(missing_owner, "missing-policy-owner")
+        self.assertIn("missing", str(caught.exception))
+
+        embedded = self._copy()
+        embedded["account"]["tree"][0]["members"][0].update(system_models.inherit_policy())
+        with self.assertRaises(AssertionError) as caught:
+            system_models.validate_export(embedded, "embedded-placement-policy")
+        self.assertIn("must not carry", str(caught.exception))
+
+    def test_policy_generation_is_deterministic(self):
+        again = generate_system_models()
+        for name, obj in self.exports.items():
+            with self.subTest(name=name):
+                self.assertEqual(
+                    obj["account"]["visibilityPolicies"],
+                    again[name]["account"]["visibilityPolicies"],
+                )
+                self.assertEqual(
+                    obj["account"]["permissionPolicies"],
+                    again[name]["account"]["permissionPolicies"],
+                )
 
 
 class SimplyPluralRegressionTests(unittest.TestCase):

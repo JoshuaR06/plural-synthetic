@@ -333,8 +333,9 @@ Settled JSON shape
 - Notes belong to members through noteIds.
 - An ordinary custom field names its owner with customFieldTypeCode, objectId, and objectType. Type 5 fields belong to a Member. Type 6 fields belong to an Anchor of type system, group, or place. Ownership is independent of placement and membership.
 - Type 5 and type 6 fields share one payload: description is the stored value and rank is present. Both types omit fieldType, supportsMarkdown, visibility, and permissions.
-- Anchors, relationship rows, and each tree member occurrence carry visibilityMode, visibilityTypeId, permissionMode, and permissionCode.
-- Accounts, notes, and shared members have no individual policies. Canonical examples use inherit policies with null values.
+- Visibility and permission values live in visibilityPolicies and permissionPolicies. Each applicable owner has one record in each collection.
+- policyScope distinguishes anchor, memberPlacement, myselfRelationship, and otherRelationship ownership.
+- Accounts, notes, shared members, anchors, member placements, and relationship rows do not embed policy fields. Canonical examples use inherit policies with null values.
 - Current fronting is a Boolean on the shared member and applies across every occurrence, independently of focused anchor.
 - privacyBuckets, visibilityScopes, and access memberships are omitted from this canonical export format.
 
@@ -347,11 +348,7 @@ Relationship records live in account.relationships:
   "sourceObjectType": "system",
   "sourceObjectId": "...",
   "targetObjectType": null,
-  "targetObjectId": null,
-  "visibilityMode": "inherit",
-  "visibilityTypeId": null,
-  "permissionMode": "inherit",
-  "permissionCode": null
+  "targetObjectId": null
 }
 
 - Global relationship definitions are type 1 Myself (evolving, unknown, archived) and type 2 Other (friend, sibling, associated, related). They are not account-owned custom fields and are not assigned invented identifiers.
@@ -365,7 +362,7 @@ Relationship records live in account.relationships:
 - Member archival uses isArchived. Anchor archival uses a type 1 archived row.
 - Root and child graph records are omitted; nesting expresses parent/child containment.
 - When no relationship rows remain, omit the relationships collection.
-- Inherit-only relationship policies are the current synthetic fixture scope. PluralBridge also supports unset and explicit relationship policies.
+- Relationship policies live in visibilityPolicies and permissionPolicies. Inherit-only relationship policies are the current synthetic fixture scope. PluralBridge also supports unset and explicit relationship policies.
 
 When a diagram labels two Systems with the same peer type and draws no arrow, encode two directed records, one in each direction. When a diagram draws a single arrow (X --type--> Y), encode one directed record.
 
