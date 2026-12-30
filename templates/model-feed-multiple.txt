@@ -2,8 +2,8 @@ Account
 [
   name:example-pb-model-multiple
   email:example-pb-model-multiple@thepluralbridge.org
-  Permission: read
-  Visibility: self
+  Permission: viewer
+  Visibility: only you
 
   Place: Central Hub
   [
@@ -13,7 +13,7 @@ Account
 
       Member: Popeye
       [
-        visibility: self
+        visibility: only you
         field: id1
         field: id3
         front: true
@@ -41,7 +41,7 @@ Account
         [
           note: id3
           front: false
-          permission: read,write
+          permission: editor
         ]
 
         Member: Minnie

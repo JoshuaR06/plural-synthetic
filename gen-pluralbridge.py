@@ -162,17 +162,81 @@ class ImportRenderError(Exception):
     """A parsed feed cannot be written as PluralBridge JSON without inventing fields."""
 
 
-def _explicit_or_inherit(value):
-    """None means the feed omitted the setting. Permission values are arrays.
+VISIBILITY_FEED_IDS = {
+    "only you": 1,
+    "self": 1,
+    "trusted friends": 2,
+    "all friends": 3,
+    "therapists": 5,
+    "physicians": 6,
+    "family members": 7,
+    "partners": 8,
+    "caregivers": 9,
+}
 
-    An explicit permission type named inherit stays in the array. It is not
-    rewritten to mode inherit. The permission type all is not expanded.
+
+def _feed_policy(visibility, permission, model, line, owner_label):
+    """Map one feed visibility/permission pair onto the PluralBridge policy contract.
+
+    Omitted settings become inherit with null values. Account settings are not
+    mapped here: accounts have no individual policies in this format.
     """
-    if value is None:
-        return dict(system_models.INHERIT_SETTING)
-    if isinstance(value, (list, tuple)):
-        return {"mode": "explicit", "value": list(value)}
-    return {"mode": "explicit", "value": value}
+    policy = system_models.inherit_policy()
+    if visibility is not None:
+        token = visibility.strip().lower() if isinstance(visibility, str) else visibility
+        if token == "inherit":
+            policy["visibilityMode"] = "inherit"
+            policy["visibilityTypeId"] = None
+        elif token in ("unset", "not set"):
+            policy["visibilityMode"] = "unset"
+            policy["visibilityTypeId"] = None
+        elif token == "selected people":
+            raise _feed_error(
+                model, line,
+                f"{owner_label} visibility 'selected people' is reserved and cannot be selected.",
+            )
+        elif token in VISIBILITY_FEED_IDS:
+            policy["visibilityMode"] = "explicit"
+            policy["visibilityTypeId"] = VISIBILITY_FEED_IDS[token]
+        else:
+            raise _feed_error(
+                model, line,
+                f"{owner_label} visibility {visibility!r} is not a PluralBridge catalog value.",
+            )
+    if permission is not None:
+        if isinstance(permission, (list, tuple)):
+            if len(permission) != 1:
+                raise _feed_error(
+                    model, line,
+                    f"{owner_label} permission must be a single PluralBridge permission code.",
+                )
+            token = permission[0]
+        else:
+            token = permission
+        if not isinstance(token, str):
+            raise _feed_error(
+                model, line,
+                f"{owner_label} permission {permission!r} is not a PluralBridge permission code.",
+            )
+        code = token.strip().lower()
+        if code == "inherit":
+            policy["permissionMode"] = "inherit"
+            policy["permissionCode"] = None
+        elif code in ("unset", "not set"):
+            policy["permissionMode"] = "unset"
+            policy["permissionCode"] = None
+        elif code in system_models.PERMISSION_CODES:
+            policy["permissionMode"] = "explicit"
+            policy["permissionCode"] = code
+        else:
+            raise _feed_error(
+                model, line,
+                f"{owner_label} permission {token!r} is not a PluralBridge permission code.",
+            )
+    error = system_models.policy_error(policy, owner_label)
+    if error is not None:
+        raise _feed_error(model, line, error)
+    return policy
 
 
 def _gap(model, line, message):
@@ -270,9 +334,10 @@ def render_import_model(model):
     """Map a target-independent feed model to one PluralBridge account document.
 
     Does not parse text and does not call assemble(). Empty notes, custom fields,
-    relationships, and front history are omitted. Account name, email, permission,
-    and visibility are serialized. Anchor-level permission and visibility still
-    have no JSON field and are reported as gaps. Username is not invented.
+    relationships, and front history are omitted. Account name and email are
+    serialized. Account permission and visibility are reported as gaps because
+    accounts have no individual policies. Anchor and placement policies use the
+    PluralBridge API fields. Username is not invented.
     """
     gaps = []
 
@@ -291,16 +356,15 @@ def render_import_model(model):
             )
         used_ids.add(json_id)
         anchor_json_id[anchor["key"]] = json_id
-        for setting_name, stored in (
-            ("Permission", anchor.get("permission")),
-            ("Visibility", anchor.get("visibility")),
-        ):
-            if stored is not None:
-                value, line = stored
-                gaps.append(_gap(
-                    model, line,
-                    f"Anchor {setting_name} {value!r} has no approved JSON field and was not serialized.",
-                ))
+    for setting_name, stored in (
+        ("Permission", model.get("account_permission")),
+        ("Visibility", model.get("account_visibility")),
+    ):
+        if stored is not None:
+            gaps.append(_gap(
+                model, 1,
+                f"Account {setting_name} {stored!r} has no individual policy and was not serialized.",
+            ))
     for member in model["members"]:
         if member.get("archived") is not None or member.get("archived_reason"):
             gaps.append(_gap(
@@ -394,9 +458,7 @@ def render_import_model(model):
         shaped = system_models._id_first(
             {"noteId": note["script_id"], "body": note["body"]},
             "noteId",
-            extra_last=("visibility", "permissions"),
         )
-        system_models._ensure_inherit_settings(shaped)
         shaped_notes.append(shaped)
 
     owners_by_field = {script_id: [] for script_id in fields_by_id}
@@ -463,18 +525,34 @@ def render_import_model(model):
         rec = {id_field: anchor_json_id[anchor["key"]], "name": anchor["name"]}
         if anchor.get("avatar_config"):
             rec["config"] = anchor["avatar_config"]
-        shaped_anchors.append(system_models._shape_anchor(
+        shaped = system_models._shape_anchor(
             rec, kind,
             note_ids=anchor.get("note_refs") or None,
-        ))
+        )
+        visibility = None if anchor.get("visibility") is None else anchor["visibility"][0]
+        permission = None if anchor.get("permission") is None else anchor["permission"][0]
+        line = anchor["line"]
+        if anchor.get("visibility") is not None:
+            line = anchor["visibility"][1]
+        elif anchor.get("permission") is not None:
+            line = anchor["permission"][1]
+        system_models.apply_policy(
+            shaped,
+            _feed_policy(visibility, permission, model, line, f"Anchor {anchor['name']}"),
+        )
+        shaped_anchors.append(shaped)
 
     occurrences = {}
     for occ in model["occurrences"]:
-        occurrences.setdefault(occ["anchor_key"], []).append({
-            "memberId": member_json_id[occ["member_key"]],
-            "visibility": _explicit_or_inherit(occ["visibility"]),
-            "permissions": _explicit_or_inherit(occ["permission"]),
-        })
+        placed = {"memberId": member_json_id[occ["member_key"]]}
+        system_models.apply_policy(
+            placed,
+            _feed_policy(
+                occ["visibility"], occ["permission"], model, occ.get("line") or 1,
+                f"Member placement {placed['memberId']}",
+            ),
+        )
+        occurrences.setdefault(occ["anchor_key"], []).append(placed)
 
     children = {}
     roots = []
@@ -505,8 +583,6 @@ def render_import_model(model):
         "displayName": model["account_name"],
         "email": model["account_email"],
         "status": "Active",
-        "permissions": _explicit_or_inherit(model.get("account_permission")),
-        "visibility": _explicit_or_inherit(model.get("account_visibility")),
     }
     collections = {
         "members": shared_members,
@@ -591,15 +667,16 @@ def check_import_export(export, name="import"):
     system_models.validate_custom_field_ownership(export, name)
     system_models.validate_owned_field_records(export, name)
     system_models.validate_canonical_relationships(export, name)
-    for key in ("permissions", "visibility"):
-        setting = account.get(key)
-        if not isinstance(setting, dict) or "mode" not in setting:
-            raise ImportRenderError(f"{name}: account.{key} must be a setting object")
-        if setting["mode"] == "explicit" and key == "permissions" and not isinstance(setting.get("value"), list):
-            raise ImportRenderError(f"{name}: explicit account permissions must be an array")
-        if setting["mode"] == "inherit" and setting != system_models.INHERIT_SETTING:
-            raise ImportRenderError(f"{name}: account.{key} inherit syntax")
     account = export["account"]
+    if "visibility" in account or "permissions" in account:
+        raise ImportRenderError(f"{name}: account must not carry individual policies")
+    for anchor in account["anchors"]:
+        error = system_models.policy_error(anchor, f"{name}: anchor {anchor.get('anchorId')}")
+        if error is not None:
+            raise ImportRenderError(error)
+    for rec in account.get("notes") or []:
+        if any(key in rec for key in system_models.POLICY_KEYS + ("visibility", "permissions")):
+            raise ImportRenderError(f"{name}: note {rec.get('noteId')} must not carry a policy")
     for forbidden in ("privacyBuckets", "visibilityScopes", "memberships"):
         if forbidden in account:
             raise ImportRenderError(f"{name}: {forbidden} is not an export collection")

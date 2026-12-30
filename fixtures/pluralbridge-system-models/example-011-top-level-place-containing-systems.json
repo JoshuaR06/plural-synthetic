@@ -59,13 +59,7 @@
         "noteId": "note-001",
         "body": "Synthetic note about a Place that contains Systems.",
         "supportsMarkdown": true,
-        "title": "Example 11 note",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "title": "Example 11 note"
       }
     ],
     "anchors": [
@@ -74,28 +68,44 @@
         "objectType": "system",
         "color": "#8367ea",
         "description": "System under Central Hub place.",
-        "name": "The Harbor"
+        "name": "The Harbor",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null,
+        "permissionMode": "inherit",
+        "permissionCode": null
       },
       {
         "anchorId": "system-002",
         "objectType": "system",
         "color": "#4a90e2",
         "description": "System under Central Hub place containing nested Waiting Room place.",
-        "name": "Main House"
+        "name": "Main House",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null,
+        "permissionMode": "inherit",
+        "permissionCode": null
       },
       {
         "anchorId": "place-001",
         "objectType": "place",
         "color": "#cccccc",
         "description": "Top-level place containing two systems.",
-        "name": "Central Hub"
+        "name": "Central Hub",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null,
+        "permissionMode": "inherit",
+        "permissionCode": null
       },
       {
         "anchorId": "place-002",
         "objectType": "place",
         "color": "#b8e986",
         "description": "Nested place under Main House.",
-        "name": "Waiting Room"
+        "name": "Waiting Room",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null,
+        "permissionMode": "inherit",
+        "permissionCode": null
       }
     ],
     "tree": [
@@ -108,21 +118,17 @@
             "members": [
               {
                 "memberId": "member-001",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "visibilityMode": "inherit",
+                "visibilityTypeId": null,
+                "permissionMode": "inherit",
+                "permissionCode": null
               },
               {
                 "memberId": "member-002",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "visibilityMode": "inherit",
+                "visibilityTypeId": null,
+                "permissionMode": "inherit",
+                "permissionCode": null
               }
             ],
             "children": []
@@ -136,21 +142,17 @@
                 "members": [
                   {
                     "memberId": "member-003",
-                    "visibility": {
-                      "mode": "inherit"
-                    },
-                    "permissions": {
-                      "mode": "inherit"
-                    }
+                    "visibilityMode": "inherit",
+                    "visibilityTypeId": null,
+                    "permissionMode": "inherit",
+                    "permissionCode": null
                   },
                   {
                     "memberId": "member-004",
-                    "visibility": {
-                      "mode": "inherit"
-                    },
-                    "permissions": {
-                      "mode": "inherit"
-                    }
+                    "visibilityMode": "inherit",
+                    "visibilityTypeId": null,
+                    "permissionMode": "inherit",
+                    "permissionCode": null
                   }
                 ],
                 "children": []

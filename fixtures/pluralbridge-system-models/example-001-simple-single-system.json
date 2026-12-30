@@ -49,13 +49,7 @@
         "noteId": "note-001",
         "body": "Synthetic note about the single System context.",
         "supportsMarkdown": true,
-        "title": "Harbor note",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "title": "Harbor note"
       }
     ],
     "customFields": [
@@ -102,28 +96,44 @@
         "objectType": "system",
         "color": "#8367ea",
         "description": "A simple single-system example with one shared System context.",
-        "name": "The Harbor"
+        "name": "The Harbor",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null,
+        "permissionMode": "inherit",
+        "permissionCode": null
       },
       {
         "anchorId": "group-001",
         "objectType": "group",
         "color": "#cccccc",
         "description": "Synthetic group for members A and C.",
-        "name": "Musicians"
+        "name": "Musicians",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null,
+        "permissionMode": "inherit",
+        "permissionCode": null
       },
       {
         "anchorId": "group-002",
         "objectType": "group",
         "color": "#b4d8ff",
         "description": "Synthetic group for member B.",
-        "name": "Dancers"
+        "name": "Dancers",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null,
+        "permissionMode": "inherit",
+        "permissionCode": null
       },
       {
         "anchorId": "group-003",
         "objectType": "group",
         "color": "#ffd1dc",
         "description": "Synthetic nested group under Dancers for member A.",
-        "name": "Ballet"
+        "name": "Ballet",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null,
+        "permissionMode": "inherit",
+        "permissionCode": null
       }
     ],
     "tree": [
@@ -132,30 +142,24 @@
         "members": [
           {
             "memberId": "member-001",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "visibilityMode": "inherit",
+            "visibilityTypeId": null,
+            "permissionMode": "inherit",
+            "permissionCode": null
           },
           {
             "memberId": "member-002",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "visibilityMode": "inherit",
+            "visibilityTypeId": null,
+            "permissionMode": "inherit",
+            "permissionCode": null
           },
           {
             "memberId": "member-003",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "visibilityMode": "inherit",
+            "visibilityTypeId": null,
+            "permissionMode": "inherit",
+            "permissionCode": null
           }
         ],
         "children": [
@@ -164,21 +168,17 @@
             "members": [
               {
                 "memberId": "member-001",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "visibilityMode": "inherit",
+                "visibilityTypeId": null,
+                "permissionMode": "inherit",
+                "permissionCode": null
               },
               {
                 "memberId": "member-003",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "visibilityMode": "inherit",
+                "visibilityTypeId": null,
+                "permissionMode": "inherit",
+                "permissionCode": null
               }
             ],
             "children": []
@@ -188,12 +188,10 @@
             "members": [
               {
                 "memberId": "member-002",
-                "visibility": {
-                  "mode": "inherit"
-                },
-                "permissions": {
-                  "mode": "inherit"
-                }
+                "visibilityMode": "inherit",
+                "visibilityTypeId": null,
+                "permissionMode": "inherit",
+                "permissionCode": null
               }
             ],
             "children": [
@@ -202,12 +200,10 @@
                 "members": [
                   {
                     "memberId": "member-001",
-                    "visibility": {
-                      "mode": "inherit"
-                    },
-                    "permissions": {
-                      "mode": "inherit"
-                    }
+                    "visibilityMode": "inherit",
+                    "visibilityTypeId": null,
+                    "permissionMode": "inherit",
+                    "permissionCode": null
                   }
                 ],
                 "children": []

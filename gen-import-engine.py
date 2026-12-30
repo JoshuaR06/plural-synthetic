@@ -69,8 +69,15 @@ AVATAR_ATTRS = ("avatar-width", "avatar-height", "avatar", "color")
 AVATAR_STYLES = ("none", "solid", "crosshatch")
 # Color has no built-in default. Absence means "derive or leave null" at the adapter.
 AVATAR_DEFAULTS = {"avatar-width": 64, "avatar-height": 64, "avatar": "none"}
-PERMISSION_TYPES = ("read", "write", "create", "delete", "inherit", "all")
-VISIBILITY_TYPES = ("only you", "trusted friends", "all friends", "selected people", "inherit")
+PERMISSION_TYPES = (
+    "read", "write", "create", "delete", "inherit", "all",
+    "viewer", "editor", "manager", "owner", "unset",
+)
+VISIBILITY_TYPES = (
+    "only you", "trusted friends", "all friends", "selected people", "inherit",
+    "therapists", "physicians", "family members", "partners", "caregivers",
+    "unset",
+)
 RELATION_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*)\s*->\s*(.*)$")
 SCRIPT_ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 RANGE_RE = re.compile(r"^(\d+)-(\d+)$")

@@ -109,7 +109,7 @@ The following example shows the collections together to identify their locations
 | `relationships` | array | Type 1 Myself rows and type 2 Other rows. | Present in 004, 005, 007, 008, and 009. Omitted when empty. |
 | `frontHistory` | array | Historical and current fronting events. | Present in 001–011; omitted in 012. Omitted when empty. |
 
-The twelve canonical examples do not include account-level `permissions` or `visibility`. Feed imports do. See **Feed-import account settings**.
+Accounts have no individual policies. Canonical examples and feed imports omit account-level policy fields. See **Visibility and permissions**.
 
 ## Shared members
 
@@ -147,7 +147,7 @@ Each canonical note is listed on exactly one member through `noteIds`. A second 
 
 In Examples 001–011, current fronting is derived from events where `endedAt` is `null` and `isLive` is `true`. Example 012 explicitly sets every member’s `fronting` to `false` without generating front-history events.
 
-Shared member records do not currently carry `visibility` or `permissions`; those settings are on member occurrences.
+Shared member records do not carry policies. Member policies belong to individual tree placements.
 
 ## Notes
 
@@ -160,13 +160,7 @@ Account note records. Ownership is the member `noteIds` list. The twelve canonic
   "noteId": "note-001",
   "body": "Synthetic note text.",
   "supportsMarkdown": true,
-  "title": "Example note",
-  "visibility": {
-    "mode": "inherit"
-  },
-  "permissions": {
-    "mode": "inherit"
-  }
+  "title": "Example note"
 }
 ```
 
@@ -176,8 +170,6 @@ Account note records. Ownership is the member `noteIds` list. The twelve canonic
 | `title` | string | Note title. | Present on every canonical note. |
 | `body` | string | Note body text. | Present on every canonical note. |
 | `supportsMarkdown` | boolean | Whether the note body supports Markdown. | Present on every canonical note; observed value is `true`. |
-| `visibility` | object | Visibility settings for this note. | Present on every canonical note. |
-| `permissions` | object | Permission settings for this note. | Present on every canonical note. |
 | `isArchived` | boolean | Note archive flag, independent of anchor archive state. | Present on both Example 008 notes; omitted elsewhere. |
 | `tags` | array of string | Extensible descriptive labels. | Example 008 note 002 has `historical-note`; omitted elsewhere. |
 
@@ -294,7 +286,11 @@ System example:
   "objectType": "system",
   "color": "#8367ea",
   "description": "A System containing members and groups.",
-  "name": "The Harbor"
+  "name": "The Harbor",
+  "visibilityMode": "inherit",
+  "visibilityTypeId": null,
+  "permissionMode": "inherit",
+  "permissionCode": null
 }
 ```
 
@@ -306,7 +302,11 @@ Group example:
   "objectType": "group",
   "color": "#cccccc",
   "description": "A group of members.",
-  "name": "Musicians"
+  "name": "Musicians",
+  "visibilityMode": "inherit",
+  "visibilityTypeId": null,
+  "permissionMode": "inherit",
+  "permissionCode": null
 }
 ```
 
@@ -318,7 +318,11 @@ Place example:
   "objectType": "place",
   "color": "#4f8fcf",
   "description": "A Place with its own member structure.",
-  "name": "Morgan's Room"
+  "name": "Morgan's Room",
+  "visibilityMode": "inherit",
+  "visibilityTypeId": null,
+  "permissionMode": "inherit",
+  "permissionCode": null
 }
 ```
 
@@ -336,8 +340,12 @@ Place example:
 | `archivedAt` | string | Archive timestamp. Observed form: UTC timestamp ending in `Z`. | Present on Example 008 Old Map only. |
 | `archivedReason` | string | Reason for archiving. | Present on Example 008 Old Map only. |
 | `tags` | array of string | Extensible descriptive labels. | Example 008 Old Map Group has `historical-organization`. |
+| `visibilityMode` | string | `unset`, `inherit`, or `explicit`. | Present on every anchor. Canonical examples use `inherit`. |
+| `visibilityTypeId` | integer or null | Catalog visibility ID when `visibilityMode` is `explicit`. | Null for `unset` and `inherit`. |
+| `permissionMode` | string | `unset`, `inherit`, or `explicit`. | Present on every anchor. Canonical examples use `inherit`. |
+| `permissionCode` | string or null | `viewer`, `editor`, `manager`, or `owner` when `permissionMode` is `explicit`. | Null for `unset` and `inherit`. |
 
-The current examples do not place `visibility`, `permissions`, `permissionIds`, or `visibilityIds` on anchor records.
+Anchor policies belong to the Anchor. Anchors do not carry `permissionIds` or `visibilityIds`.
 
 System, Group, and Place anchors can all own type 6 custom fields. The field record names its owner; see **Custom fields**.
 
@@ -353,12 +361,10 @@ An occurrence of an anchor in the containment tree.
   "members": [
     {
       "memberId": "member-001",
-      "visibility": {
-        "mode": "inherit"
-      },
-      "permissions": {
-        "mode": "inherit"
-      }
+      "visibilityMode": "inherit",
+      "visibilityTypeId": null,
+      "permissionMode": "inherit",
+      "permissionCode": null
     }
   ],
   "children": [
@@ -392,20 +398,20 @@ A reference to a shared member under one anchor placement, with settings specifi
 ```json
 {
   "memberId": "member-001",
-  "visibility": {
-    "mode": "inherit"
-  },
-  "permissions": {
-    "mode": "inherit"
-  }
+  "visibilityMode": "inherit",
+  "visibilityTypeId": null,
+  "permissionMode": "inherit",
+  "permissionCode": null
 }
 ```
 
 | Field | JSON type | Meaning | Presence / null handling |
 | --- | --- | --- | --- |
 | `memberId` | string | Reference to a shared member in this account. The same identifier may appear beneath several anchors. | Present on every occurrence. |
-| `visibility` | object | Visibility settings for this occurrence. | Present on every canonical occurrence. |
-| `permissions` | object | Permission settings for this occurrence. | Present on every canonical occurrence. |
+| `visibilityMode` | string | Placement visibility mode. | Present on every occurrence. |
+| `visibilityTypeId` | integer or null | Explicit catalog visibility ID. | Null unless `visibilityMode` is `explicit`. |
+| `permissionMode` | string | Placement permission mode. | Present on every occurrence. |
+| `permissionCode` | string or null | Explicit permission code. | Null unless `permissionMode` is `explicit`. |
 | `tags` | array of string | Extensible descriptive labels. | Example 008 occurrences under Old Map have `historical-system-member`. |
 
 Occurrences do not duplicate the shared member’s `fronting`, `noteIds`, custom fields, or descriptive payload.
@@ -414,44 +420,54 @@ Occurrences do not duplicate the shared member’s `fronting`, `noteIds`, custom
 
 **Paths:**
 
-- `$.account.notes[].visibility`
-- `$.account.notes[].permissions`
-- `$.account.relationships[].visibility`
-- `$.account.relationships[].permissions`
-- Tree member occurrence `visibility`
-- Tree member occurrence `permissions`
+- `$.account.anchors[]`
+- Tree member occurrence
+- `$.account.relationships[]`
 
-Settings attached to the containing record or occurrence.
-
-Canonical form:
+Policies mirror the PluralBridge API contract. Each owner carries four fields:
 
 ```json
 {
-  "mode": "inherit"
-}
-```
-
-Illustrative explicit visibility from `example-shape.json`:
-
-```json
-{
-  "mode": "explicit",
-  "value": "self"
+  "visibilityMode": "inherit",
+  "visibilityTypeId": null,
+  "permissionMode": "inherit",
+  "permissionCode": null
 }
 ```
 
 | Field | JSON type | Meaning | Presence / null handling |
 | --- | --- | --- | --- |
-| `mode` | string | How the setting is supplied. `inherit` delegates to inherited settings; `explicit` supplies a value directly. | All twelve canonical examples use `inherit`. The illustrative shape demonstrates explicit visibility. |
-| `value` | string | Explicit setting value. Its vocabulary depends on whether the object represents visibility or permissions. | Demonstrated only as visibility `self` in the illustrative shape. Absent for `inherit`. |
+| `visibilityMode` | string | `unset`, `inherit`, or `explicit`. | Required on every policy owner. |
+| `visibilityTypeId` | integer or null | Catalog ID for explicit visibility. | Null when the mode is `unset` or `inherit`. Explicit accepts `1`, `2`, `3`, `5`, `6`, `7`, `8`, or `9`. |
+| `permissionMode` | string | `unset`, `inherit`, or `explicit`. | Required on every policy owner. |
+| `permissionCode` | string or null | `viewer`, `editor`, `manager`, or `owner`. | Null when the mode is `unset` or `inherit`. Required when the mode is `explicit`. |
 
-The current canonical files use only `{"mode":"inherit"}`. They do not specify the complete inheritance-resolution algorithm.
+Visibility remains single-selection. Catalog ID `4` (`SELECTED_PEOPLE`) is installed and reserved; it is not a valid explicit value.
 
-Permission types and visibility audiences used by feed imports are listed in `docs/visibility-permissions-roles.txt`. An explicit permission value is an array of those types, including a one-element array. `all` is not expanded. The type `inherit` inside that array is not the same thing as `{"mode":"inherit"}`.
+| ID | Code | Name |
+| --- | --- | --- |
+| 1 | `ONLY_YOU` | Only you |
+| 2 | `TRUSTED_FRIENDS` | Trusted friends |
+| 3 | `ALL_FRIENDS` | All friends |
+| 4 | `SELECTED_PEOPLE` | Selected people (reserved) |
+| 5 | `THERAPISTS` | Therapists |
+| 6 | `PHYSICIANS` | Physicians |
+| 7 | `FAMILY_MEMBERS` | Family members |
+| 8 | `PARTNERS` | Partners |
+| 9 | `CAREGIVERS` | Caregivers |
 
-Roles in that file are not permission types. Feed imports do not map one to the other.
+Policy ownership:
 
-The illustrative shape uses visibility `self`. That token is not in the visibility list. The list’s corresponding audience is `only you`. Feed imports keep a supplied `self` unchanged.
+- Anchor policies belong to the Anchor.
+- Member policies belong to individual placements. The same member may carry different policies under different anchors.
+- Myself relationship policies belong to the source object and are shared across its type 1 rows.
+- Other relationship policies belong to individual directed type 2 rows.
+- Accounts and notes have no individual policies.
+- Shared members and type 5 or type 6 fields have no policies.
+
+Type 3 and type 4 catalog definitions are global. This format does not serialize those definition rows or invent definition identifiers.
+
+The twelve canonical examples use inherit policies. They do not specify the complete inheritance-resolution algorithm.
 
 ## Relationships
 
@@ -470,12 +486,10 @@ Type 2 example:
   "sourceObjectId": "system-001",
   "targetObjectType": "system",
   "targetObjectId": "system-002",
-  "visibility": {
-    "mode": "inherit"
-  },
-  "permissions": {
-    "mode": "inherit"
-  }
+  "visibilityMode": "inherit",
+  "visibilityTypeId": null,
+  "permissionMode": "inherit",
+  "permissionCode": null
 }
 ```
 
@@ -488,8 +502,10 @@ Type 2 example:
 | `sourceObjectId` | string | Source `memberId` or `anchorId`. | Present on every row. |
 | `targetObjectType` | string or null | Type 2 target type, or JSON `null` on a type 1 row. | Always present. |
 | `targetObjectId` | string or null | Type 2 target id, or JSON `null` on a type 1 row. | Always present. |
-| `visibility` | object | Relationship visibility. Current synthetic fixtures use inherit. | Present on every canonical row. |
-| `permissions` | object | Relationship permissions. Current synthetic fixtures use inherit. | Present on every canonical row. |
+| `visibilityMode` | string | Relationship visibility mode. | Present on every canonical row. |
+| `visibilityTypeId` | integer or null | Explicit catalog visibility ID. | Null unless the mode is `explicit`. |
+| `permissionMode` | string | Relationship permission mode. | Present on every canonical row. |
+| `permissionCode` | string or null | Explicit permission code. | Null unless the mode is `explicit`. |
 
 Type 1 example:
 
@@ -502,12 +518,10 @@ Type 1 example:
   "sourceObjectId": "system-002",
   "targetObjectType": null,
   "targetObjectId": null,
-  "visibility": {
-    "mode": "inherit"
-  },
-  "permissions": {
-    "mode": "inherit"
-  }
+  "visibilityMode": "inherit",
+  "visibilityTypeId": null,
+  "permissionMode": "inherit",
+  "permissionCode": null
 }
 ```
 
@@ -697,8 +711,8 @@ Compared with the twelve canonical examples:
 - It omits export metadata and several account identity fields.
 - It omits relationships and front history.
 - It demonstrates a type 5 custom field owned by a member, with `description` as the value and a `rank`.
-- It demonstrates explicit occurrence visibility using `value: "self"`.
-- Its notes omit `supportsMarkdown`.
+- It demonstrates explicit occurrence visibility using catalog ID `1`.
+- Its notes omit `supportsMarkdown` and have no policies.
 - Its type 5 custom field omits `fieldType`, `supportsMarkdown`, `visibility`, and `permissions`.
 
 These differences must be distinguished from formal required-field rules, which remain to be completed.
@@ -707,9 +721,9 @@ These differences must be distinguished from formal required-field rules, which 
 
 The current JSON files and the newer generator-feed discussion are not yet fully aligned.
 
-1. **Account defaults:** The twelve canonical examples still have no account-level permission or visibility. Feed imports now serialize both. See **Feed-import account settings**. They do not add `username` when the feed does not supply one.
+1. **Account defaults:** Accounts have no individual policies. Feed imports do not add `username` when the feed does not supply one. Account `Permission:` and `Visibility:` lines are reported as gaps.
 
-2. **Anchor settings:** The broader model calls for visibility and permissions at anchors. The current JSON contains no such settings on shared anchors or anchor tree occurrences. Their serialized placement remains to be settled.
+2. **Anchor settings:** Anchor policies are serialized on `account.anchors[]` with the four PluralBridge API fields.
 
 3. **Fronting visibility:** Fronting was specified to have visibility without a separate fronting-permission setting. The current JSON has no explicit fronting-visibility representation.
 
@@ -717,40 +731,15 @@ The current JSON files and the newer generator-feed discussion are not yet fully
 
 5. **Custom-field values:** Type 5 and type 6 owned fields store the value in `description`. Canonical relationship rows reference global type 1 and type 2 definitions. Type 7 remains reserved.
 
-These are documented gaps. The feed-import setting objects below are the exception: they are written by the proof-of-concept importer and are not present in the twelve examples.
+These are documented gaps. Feed imports use the same four policy fields as the canonical examples.
 
-## Feed-import account settings
+## Feed-import policies
 
-**Paths:** `$.account.permissions`, `$.account.visibility`
+Feed imports write anchor and placement policies with `visibilityMode`, `visibilityTypeId`, `permissionMode`, and `permissionCode`. Omitted settings become inherit with null values. `username` stays present on the twelve examples and is omitted on feed imports.
 
-Present on proof-of-concept feed imports. Absent from the twelve canonical examples. `username` stays present on those examples and is omitted on feed imports.
+The PluralBridge adapter maps catalog names to IDs and accepts one permission code. Legacy visibility `self` maps to explicit catalog ID `1`, the same as `only you`. It rejects reserved `selected people`, the older `read`/`write` tokens, and multi-permission lists. Account `Permission:` and `Visibility:` are reported as gaps because accounts have no individual policies. Notes are written without policies.
 
-Explicit account permissions, including a single type:
-
-```json
-{
-  "mode": "explicit",
-  "value": ["read", "write"]
-}
-```
-
-Explicit account visibility:
-
-```json
-{
-  "mode": "explicit",
-  "value": "trusted friends"
-}
-```
-
-A member occurrence uses the same permission array when the feed sets `permission:`. Popeye’s visibility in the main feed remains the string `self`. Omitted occurrence settings stay `{"mode":"inherit"}`.
-
-| Field | JSON type | Meaning | Presence / null handling |
-| --- | --- | --- | --- |
-| `mode` | string | `explicit` when the feed supplies a value. `inherit` when that account or occurrence setting is omitted. | Required on these feed-import objects. |
-| `value` | array of string, or string | Permission types, or one visibility audience. | Present only when `mode` is `explicit`. A single permission type is still an array. |
-
-Permission types are `read`, `write`, `create`, `delete`, `inherit`, and `all`. Visibility audiences are `only you`, `trusted friends`, `all friends`, `selected people`, and `inherit`. The feed token `self` is preserved and is not renamed to `only you`.
+Simply Plural, PluralKit, and PluralPort keep the shared feed vocabulary, including `self` and `read`/`write`.
 
 ## Feed-import avatars
 
@@ -772,9 +761,9 @@ PNG files are written beside the feed JSON:
 
 ## Unresolved format requirements
 
-- Complete vocabularies for account and System status, `fieldType`, and front-history status. Feed-import permission types and visibility audiences are listed under **Feed-import account settings**. Enforcement of those values is not specified.
+- Complete vocabularies for account and System status, `fieldType`, and front-history status.
 - The inheritance-resolution algorithm and explicit override behavior.
-- Authoritative roles, operation permissions, visibility definitions, and their enforcement.
+- External access enforcement. This format stores policies; it does not grant access.
 - Which fields are required, optional, or nullable beyond the established relationship-target rule.
 - Whether empty account-level `members`, `anchors`, or `tree` collections may be omitted.
 - The element shape of non-empty `provenance.lossyMappings`.

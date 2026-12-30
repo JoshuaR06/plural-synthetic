@@ -4,7 +4,7 @@
 
 ## Contents
 
-Account `example-pb-model-multiple`, permission `read`, visibility `self`. There is no `Config` block, so avatar resolution stays at the built-in default: 64 by 64, style `none`.
+Account `example-pb-model-multiple`, permission `viewer`, visibility `only you`. Those account settings are reported as gaps. There is no `Config` block, so avatar resolution stays at the built-in default: 64 by 64, style `none`.
 
 ```text
 Place Central Hub
@@ -22,7 +22,7 @@ Harbor `related->` Main House, and Main House `related->` Harbor. Those are two 
 
 Named members, in first-seen order: Popeye, Gilligan, Henry, Mickey, Minnie. The range on line 28 adds 50 members that belong to Theatre. The account therefore has 55 shared members and 5 anchors.
 
-Popeye is fronting and refers to fields `id1` and `id3` without quoted values. Mickey’s occurrence permission is `read,write`. Mickey’s note is `id3`. Minnie’s note is `id1`. Omitted `front` is false.
+Popeye is fronting and refers to fields `id1` and `id3` without quoted values. Popeye’s occurrence visibility is `only you`. Mickey’s occurrence permission is `editor`. Mickey’s note is `id3`. Minnie’s note is `id1`. Omitted `front` is false.
 
 Notes, defined after the anchors that cite them:
 
@@ -55,7 +55,7 @@ python gen-import-engine.py --model pluralbridge --scriptfspec templates/model-f
 | `out/imports/pluralbridge/model-feed-multiple.json` | One PluralBridge account. |
 | Avatar directory | None. Every resolved style is `none`. |
 
-Counts locked by the regression test: 55 members, 5 anchors, 2 relationships, 3 notes, and the three declared fields. The relationship label `related` is a type 2 definition, not a custom field. Account visibility `self` is kept. The run prints two notices, one for the account and one for Popeye, and no `gap:` lines. This template does not set anchor permission, anchor visibility, archive state, buckets, friends, or custom fronts.
+Counts locked by the regression test: 55 members, 5 anchors, 2 relationships, 3 notes, and the three declared fields. The relationship label `related` is a type 2 definition, not a custom field. The run prints two gaps, one for account permission and one for account visibility. This template does not set anchor permission, anchor visibility, archive state, buckets, friends, or custom fronts.
 
 Simply Plural, PluralPort, and PluralKit do not accept this file. It has a Place, a second System, relationships, and a Group custom-field association. Those targets return an error and leave any previous output for that stem in place. Their supported specimen is [`model-feed-single.txt`](model-feed-single.txt).
 

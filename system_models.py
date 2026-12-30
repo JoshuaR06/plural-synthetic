@@ -12,7 +12,7 @@ serialized JSON. The tree is nesting; graph relationships are a separate
 account-level collection that references global type 1 and type 2 definitions.
 
 This is generation, not JSON embedding: anchors, tree nodes, identifier
-references, inherit settings, and member-wide fronting are created
+references, inherit policies, and member-wide fronting are created
 programmatically from the topology. Aurora/Simply Plural emission lives in
 generate.py and must not be mixed with this schema. Feed imports do not call
 assemble. gen-pluralbridge.render_import_model builds their account directly.
@@ -67,7 +67,34 @@ ACCOUNT_COLLECTION_ORDER = (
     "members", "notes", "customFields",
     "anchors", "tree", "relationships", "frontHistory",
 )
-INHERIT_SETTING = {"mode": "inherit"}
+# PluralBridge API policy contract. Unset and inherit require null values.
+# Explicit visibility accepts catalog IDs 1, 2, 3, 5, 6, 7, 8, 9.
+# ID 4 Selected people remains reserved. Type 3 and type 4 definitions stay
+# global; this format does not serialize those catalog rows or invent IDs.
+POLICY_KEYS = (
+    "visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode",
+)
+POLICY_MODES = ("unset", "inherit", "explicit")
+VISIBILITY_CATALOG = {
+    1: ("ONLY_YOU", "Only you"),
+    2: ("TRUSTED_FRIENDS", "Trusted friends"),
+    3: ("ALL_FRIENDS", "All friends"),
+    4: ("SELECTED_PEOPLE", "Selected people"),
+    5: ("THERAPISTS", "Therapists"),
+    6: ("PHYSICIANS", "Physicians"),
+    7: ("FAMILY_MEMBERS", "Family members"),
+    8: ("PARTNERS", "Partners"),
+    9: ("CAREGIVERS", "Caregivers"),
+}
+EXPLICIT_VISIBILITY_TYPE_IDS = (1, 2, 3, 5, 6, 7, 8, 9)
+PERMISSION_CODES = ("viewer", "editor", "manager", "owner")
+INHERIT_POLICY = {
+    "visibilityMode": "inherit",
+    "visibilityTypeId": None,
+    "permissionMode": "inherit",
+    "permissionCode": None,
+}
+LEGACY_POLICY_KEYS = ("visibility", "permissions", "mode", "value")
 # First account property on every canonical example. Feed imports do not use this.
 CANONICAL_AVATAR_CONFIG = {
     "avatar-width": 64,
@@ -121,7 +148,7 @@ RELATIONSHIP_ANCHOR_TYPES = tuple(ANCHOR_ID_FIELDS)
 RELATIONSHIP_KEYS = (
     "relationshipId", "customFieldTypeCode", "relationshipTypeCode",
     "sourceObjectType", "sourceObjectId", "targetObjectType", "targetObjectId",
-    "visibility", "permissions",
+    "visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode",
 )
 FEED_RELATIONSHIP_KEYS = ("sourceAnchorId", "fieldId", "targetAnchorId")
 
@@ -326,16 +353,67 @@ def scope_rec(scope_id, member_ids, name="Private"):
     }
 
 
-def _ensure_inherit_settings(rec):
-    """Add approved inherit visibility/permissions without overwriting explicit values.
+def inherit_policy():
+    """Return a fresh inherit policy. Callers must not share the constant dict."""
+    return dict(INHERIT_POLICY)
 
-    Applied to notes, feed-import custom fields, and tree occurrences.
-    Type 5 and type 6 owned fields and shared members do not receive these keys.
+
+def policy_fields(rec):
+    """The four API policy fields from a record, or inherit defaults when omitted."""
+    if all(key not in rec for key in POLICY_KEYS):
+        return inherit_policy()
+    return {key: rec.get(key) for key in POLICY_KEYS}
+
+
+def apply_policy(rec, policy=None):
+    """Write the four policy fields onto rec. Omitted policy becomes inherit."""
+    values = inherit_policy() if policy is None else policy
+    for key in POLICY_KEYS:
+        rec[key] = values[key]
+    return rec
+
+
+def policy_error(rec, where):
+    """Return an error string when rec does not match the PluralBridge policy contract."""
+    missing = [key for key in POLICY_KEYS if key not in rec]
+    if missing:
+        return f"{where} missing {', '.join(missing)}"
+    for key in LEGACY_POLICY_KEYS:
+        if key in rec:
+            return f"{where} must not carry legacy {key}"
+    visibility_mode = rec["visibilityMode"]
+    visibility_type_id = rec["visibilityTypeId"]
+    permission_mode = rec["permissionMode"]
+    permission_code = rec["permissionCode"]
+    if visibility_mode not in POLICY_MODES:
+        return f"{where} visibilityMode must be unset, inherit, or explicit"
+    if permission_mode not in POLICY_MODES:
+        return f"{where} permissionMode must be unset, inherit, or explicit"
+    if visibility_mode in ("unset", "inherit"):
+        if visibility_type_id is not None:
+            return f"{where} {visibility_mode} visibility requires a null visibilityTypeId"
+    elif type(visibility_type_id) is not int or visibility_type_id not in EXPLICIT_VISIBILITY_TYPE_IDS:
+        return (
+            f"{where} explicit visibility requires type 1, 2, 3, 5, 6, 7, 8, or 9"
+        )
+    if permission_mode in ("unset", "inherit"):
+        if permission_code is not None:
+            return f"{where} {permission_mode} permission requires a null permissionCode"
+    elif permission_code not in PERMISSION_CODES:
+        return f"{where} explicit permission requires viewer, editor, manager, or owner"
+    return None
+
+
+def _ensure_policy(rec):
+    """Add inherit policy fields without overwriting a supplied policy.
+
+    Applied to anchors and tree member occurrences. Notes, shared members,
+    and type 5/6 fields do not receive these keys.
     """
-    if "visibility" not in rec:
-        rec["visibility"] = dict(INHERIT_SETTING)
-    if "permissions" not in rec:
-        rec["permissions"] = dict(INHERIT_SETTING)
+    if all(key not in rec for key in POLICY_KEYS):
+        apply_policy(rec)
+    error = policy_error(rec, "policy")
+    assert error is None, error
     return rec
 
 
@@ -399,7 +477,7 @@ def _shape_anchor(rec, object_type, tags=None, note_ids=None):
         out["noteIds"] = list(note_ids)
     if tags:
         out["tags"] = list(tags)
-    return out
+    return _ensure_policy(out)
 
 
 def _shape_member(rec, note_ids, fronting):
@@ -418,21 +496,23 @@ def _member_occ(member_id, tags=None):
     occ = {"memberId": member_id}
     if tags:
         occ["tags"] = list(tags)
-    return _ensure_inherit_settings(occ)
+    return _ensure_policy(occ)
 
 
-def _canonical_relationship_policy(rel, key, relationship_id):
-    """Default omitted policies to inherit. Reject any supplied non-inherit value."""
-    if key not in rel:
-        return dict(INHERIT_SETTING)
-    value = rel[key]
-    assert value == INHERIT_SETTING, (
-        f"relationship {relationship_id}: unsupported {key} {value!r}")
-    return dict(INHERIT_SETTING)
+def _canonical_relationship_policy(rel, relationship_id):
+    """Default omitted policies to inherit. Accept any valid PluralBridge policy."""
+    for key in LEGACY_POLICY_KEYS:
+        assert key not in rel, (
+            f"relationship {relationship_id}: legacy {key} is not allowed")
+    policy = policy_fields(rel)
+    probe = dict(policy)
+    error = policy_error(probe, f"relationship {relationship_id}")
+    assert error is None, error
+    return policy
 
 
 def _shape_canonical_relationship(rel, index):
-    """Canonical type 1 or type 2 row. Inherit settings are the current synthetic fixture scope."""
+    """Canonical type 1 or type 2 row. Omitted policies become inherit."""
     relationship_id = rel.get("relationshipId", f"relationship-{index:03d}")
     rec = {
         "relationshipId": relationship_id,
@@ -442,9 +522,8 @@ def _shape_canonical_relationship(rel, index):
         "sourceObjectId": rel["sourceObjectId"],
         "targetObjectType": rel.get("targetObjectType"),
         "targetObjectId": rel.get("targetObjectId"),
-        "visibility": _canonical_relationship_policy(rel, "visibility", relationship_id),
-        "permissions": _canonical_relationship_policy(rel, "permissions", relationship_id),
     }
+    rec.update(_canonical_relationship_policy(rel, relationship_id))
     extra = [key for key in rel if key not in RELATIONSHIP_KEYS]
     assert not extra, (
         f"relationship {rec['relationshipId']}: unexpected properties {extra}")
@@ -628,13 +707,14 @@ def assemble(spec):
             fronting = explicit_fronting[mid]
         else:
             fronting = mid in derived_fronting
-        # Inherit settings are not applied to shared members.
+        # Policies belong on placements, not on shared members.
         shared_members.append(_shape_member(rec, notes_by_member[mid], fronting))
 
     shaped_notes = []
     for rec in notes:
-        shaped = _id_first(rec, "noteId", extra_last=("visibility", "permissions"))
-        _ensure_inherit_settings(shaped)
+        shaped = _id_first(rec, "noteId")
+        for key in POLICY_KEYS + LEGACY_POLICY_KEYS:
+            assert key not in shaped, f"{example_id}: note {rec['noteId']} must not carry {key}"
         if tags_by_note.get(rec["noteId"]):
             shaped["tags"] = list(tags_by_note[rec["noteId"]])
         shaped_notes.append(shaped)
@@ -1561,15 +1641,15 @@ def ids_in(collection, id_field):
     return {row[id_field] for row in collection}
 
 
-def _assert_inherit_settings(rec, name, where):
-    """Every serialized record carries visibility and permissions, each with a mode."""
-    for key in ("visibility", "permissions"):
-        assert key in rec, f"{name}: {where} missing {key}"
-        setting = rec[key]
-        assert isinstance(setting, dict), f"{name}: {where}.{key} must be an object"
-        assert "mode" in setting, f"{name}: {where}.{key} missing mode"
-        if setting["mode"] == "inherit":
-            assert setting == INHERIT_SETTING, f"{name}: {where}.{key} inherit syntax"
+def _assert_policy(rec, name, where):
+    """Every policy owner carries the four PluralBridge API fields."""
+    error = policy_error(rec, f"{name}: {where}")
+    assert error is None, error
+
+
+def _assert_no_policy(rec, name, where):
+    for key in POLICY_KEYS + LEGACY_POLICY_KEYS:
+        assert key not in rec, f"{name}: {where} must not carry {key}"
 
 
 def _acct(export):
@@ -1651,9 +1731,11 @@ def validate_schema(export, name="export"):
     for key in REMOVED_ACCOUNT_COLLECTIONS:
         assert key not in account, f"{name}: account.{key} was removed"
     assert "permissionIds" not in str(account.get("anchors")), f"{name}: permissionIds are not in this format"
+    _assert_no_policy(account, name, "account")
     for anchor in account["anchors"]:
         assert "permissionIds" not in anchor and "visibilityIds" not in anchor, (
             f"{name}: anchors must not carry permissionIds/visibilityIds")
+        _assert_policy(anchor, name, f"anchor {anchor.get('anchorId')}")
 
 
 def validate_unique_memberships(export, name="export"):
@@ -1692,9 +1774,10 @@ def validate_references(export, name="export"):
             assert nid in note_ids, f"{name}: member {member['memberId']} note {nid} missing"
         assert "fieldIds" not in member, (
             f"{name}: member {member['memberId']} fieldIds is not allowed")
+        _assert_no_policy(member, name, f"member {member['memberId']}")
 
     for rec in account.get("notes") or []:
-        _assert_inherit_settings(rec, name, f"note {rec.get('noteId')}")
+        _assert_no_policy(rec, name, f"note {rec.get('noteId')}")
         for tag in rec.get("tags") or []:
             assert tag, f"{name}: empty note tag"
 
@@ -1703,8 +1786,7 @@ def validate_references(export, name="export"):
         code = rec.get("customFieldTypeCode")
         assert code in OWNED_FIELD_TYPE_CODES, (
             f"{name}: custom field {rec['fieldId']} has unsupported customFieldTypeCode {code!r}")
-        assert "visibility" not in rec and "permissions" not in rec, (
-            f"{name}: custom field {rec['fieldId']} type {code} must not carry visibility or permissions")
+        _assert_no_policy(rec, name, f"custom field {rec['fieldId']} type {code}")
     seen_rel_ids = []
     for rec in account.get("relationships") or []:
         rid = rec.get("relationshipId")
@@ -1758,7 +1840,7 @@ def validate_references(export, name="export"):
             assert occ["memberId"] in member_ids, (
                 f"{name}: tree member {occ['memberId']} missing from shared members")
             assert "fronting" not in occ, f"{name}: fronting belongs on shared members, not tree occurrences"
-            _assert_inherit_settings(occ, name, f"tree occurrence {occ['memberId']} under {node['anchorId']}")
+            _assert_policy(occ, name, f"tree occurrence {occ['memberId']} under {node['anchorId']}")
 
 
 def validate_topology(export, name="export"):
@@ -2014,7 +2096,7 @@ def validate_canonical_relationships(export, name="export"):
     """Canonical type 1 and type 2 rows. Feed imports call this after relationship mapping.
 
     Key order is not checked here. Generation and regression tests enforce the
-    serialized order. Inherit-only policies are the current synthetic fixture scope.
+    serialized order. Policies follow the PluralBridge API contract.
     """
     account = _acct(export)
     members, anchors = _relationship_endpoint_ids(account)
@@ -2049,9 +2131,7 @@ def validate_canonical_relationships(export, name="export"):
             f"{name}: relationship {rid} sourceObjectId must be an id")
         assert _endpoint_exists(members, anchors, source_type, source_id), (
             f"{name}: relationship {rid} source {source_type} {source_id} missing")
-        _assert_inherit_settings(rec, name, f"relationship {rid}")
-        assert rec["visibility"] == INHERIT_SETTING and rec["permissions"] == INHERIT_SETTING, (
-            f"{name}: relationship {rid} synthetic fixture policies must be inherit")
+        _assert_policy(rec, name, f"relationship {rid}")
         if code == 1:
             assert rec["targetObjectType"] is None and rec["targetObjectId"] is None, (
                 f"{name}: relationship {rid} Type 1 requires a null target")
@@ -2080,6 +2160,17 @@ def validate_canonical_relationships(export, name="export"):
         assert pair not in directed_pairs, (
             f"{name}: relationship {rid} duplicate directed pair")
         directed_pairs.add(pair)
+
+    myself_policies = {}
+    for rec in account.get("relationships") or []:
+        if rec.get("customFieldTypeCode") != 1:
+            continue
+        source = (rec["sourceObjectType"], rec["sourceObjectId"])
+        policy = tuple(rec[key] for key in POLICY_KEYS)
+        previous = myself_policies.get(source)
+        assert previous is None or previous == policy, (
+            f"{name}: Myself policies on {source[0]} {source[1]} must be shared across type 1 rows")
+        myself_policies[source] = policy
 
 
 def validate_member_note_ownership(export, name="export"):

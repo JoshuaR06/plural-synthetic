@@ -5,6 +5,27 @@ trusted friends   Visible to friends designated as trusted.
 all friends       Visible to all your friends.
 selected people   Visible to explicitly selected people.
 inherit           Explicit visibility type requesting inherited visibility.
+therapists        Visible to therapists.
+physicians        Visible to physicians.
+family members    Visible to family members.
+partners          Visible to partners.
+caregivers        Visible to caregivers.
+unset             Visibility is not set.
+
+PLURALBRIDGE VISIBILITY CATALOG
+ID  Code              Name
+1   ONLY_YOU          Only you
+2   TRUSTED_FRIENDS   Trusted friends
+3   ALL_FRIENDS       All friends
+4   SELECTED_PEOPLE   Selected people (reserved)
+5   THERAPISTS        Therapists
+6   PHYSICIANS        Physicians
+7   FAMILY_MEMBERS    Family members
+8   PARTNERS          Partners
+9   CAREGIVERS        Caregivers
+
+Explicit PluralBridge visibility accepts IDs 1, 2, 3, 5, 6, 7, 8, and 9.
+ID 4 remains reserved. Visibility is single-selection.
 
 PERMISSIONS
 Type              Description
@@ -14,6 +35,14 @@ create            Permission type for creating records.
 delete            Permission type for deleting records.
 inherit           Explicit permission type requesting inherited permissions.
 all               Explicit permission type representing all permissions.
+viewer            PluralBridge viewer permission.
+editor            PluralBridge editor permission.
+manager           PluralBridge manager permission.
+owner             PluralBridge owner permission.
+unset             Permission is not set.
+
+PluralBridge permission codes are viewer, editor, manager, and owner.
+Simply Plural, PluralKit, and PluralPort keep the shared feed tokens above.
 
 ROLES
 Type              Description

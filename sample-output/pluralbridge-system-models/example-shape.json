@@ -19,13 +19,7 @@
       {
         "noteId": "note-1",
         "title": "Archive Note",
-        "body": "some body text",
-        "visibility": {
-          "mode": "inherit"
-        },
-        "permissions": {
-          "mode": "inherit"
-        }
+        "body": "some body text"
       }
     ],
     "customFields": [
@@ -43,7 +37,11 @@
       {
         "anchorId": "place-Hub",
         "objectType": "place",
-        "name": "Place Hub"
+        "name": "Place Hub",
+        "visibilityMode": "inherit",
+        "visibilityTypeId": null,
+        "permissionMode": "inherit",
+        "permissionCode": null
       }
     ],
     "tree": [
@@ -52,22 +50,17 @@
         "members": [
           {
             "memberId": "member-A",
-            "visibility": {
-              "mode": "explicit",
-              "value": "self"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "visibilityMode": "explicit",
+            "visibilityTypeId": 1,
+            "permissionMode": "inherit",
+            "permissionCode": null
           },
           {
             "memberId": "member-B",
-            "visibility": {
-              "mode": "inherit"
-            },
-            "permissions": {
-              "mode": "inherit"
-            }
+            "visibilityMode": "inherit",
+            "visibilityTypeId": null,
+            "permissionMode": "inherit",
+            "permissionCode": null
           }
         ],
         "children": []

@@ -333,8 +333,8 @@ Settled JSON shape
 - Notes belong to members through noteIds.
 - An ordinary custom field names its owner with customFieldTypeCode, objectId, and objectType. Type 5 fields belong to a Member. Type 6 fields belong to an Anchor of type system, group, or place. Ownership is independent of placement and membership.
 - Type 5 and type 6 fields share one payload: description is the stored value and rank is present. Both types omit fieldType, supportsMarkdown, visibility, and permissions.
-- Notes and relationship rows carry visibility and permissions. Inherit-only relationship policies are the current synthetic fixture scope.
-- Each tree member occurrence carries its own visibility and permissions.
+- Anchors, relationship rows, and each tree member occurrence carry visibilityMode, visibilityTypeId, permissionMode, and permissionCode.
+- Accounts, notes, and shared members have no individual policies. Canonical examples use inherit policies with null values.
 - Current fronting is a Boolean on the shared member and applies across every occurrence, independently of focused anchor.
 - privacyBuckets, visibilityScopes, and access memberships are omitted from this canonical export format.
 
@@ -348,8 +348,10 @@ Relationship records live in account.relationships:
   "sourceObjectId": "...",
   "targetObjectType": null,
   "targetObjectId": null,
-  "visibility": { "mode": "inherit" },
-  "permissions": { "mode": "inherit" }
+  "visibilityMode": "inherit",
+  "visibilityTypeId": null,
+  "permissionMode": "inherit",
+  "permissionCode": null
 }
 
 - Global relationship definitions are type 1 Myself (evolving, unknown, archived) and type 2 Other (friend, sibling, associated, related). They are not account-owned custom fields and are not assigned invented identifiers.

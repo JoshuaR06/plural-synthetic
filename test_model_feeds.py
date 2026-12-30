@@ -218,7 +218,10 @@ class FeedTemplateRegressionTests(unittest.TestCase):
             [members["Mickey"]["memberId"], members["Minnie"]["memberId"]],
         )
         mickey_occ = tree["anchor3"]["members"][0]
-        self.assertEqual(mickey_occ["permissions"], {"mode": "explicit", "value": ["read", "write"]})
+        self.assertEqual(mickey_occ["permissionMode"], "explicit")
+        self.assertEqual(mickey_occ["permissionCode"], "editor")
+        self.assertEqual(mickey_occ["visibilityMode"], "inherit")
+        self.assertIsNone(mickey_occ["visibilityTypeId"])
         note_ids = set(notes)
         field_ids = set(fields)
         anchor_ids = {anchor["anchorId"] for anchor in account["anchors"]}
@@ -229,13 +232,17 @@ class FeedTemplateRegressionTests(unittest.TestCase):
         for row in account["relationships"]:
             self.assertIn(row["sourceObjectId"], anchor_ids)
             self.assertIn(row["targetObjectId"], anchor_ids)
-            self.assertEqual(row["visibility"], {"mode": "inherit"})
-            self.assertEqual(row["permissions"], {"mode": "inherit"})
+            self.assertEqual(row["visibilityMode"], "inherit")
+            self.assertIsNone(row["visibilityTypeId"])
+            self.assertEqual(row["permissionMode"], "inherit")
+            self.assertIsNone(row["permissionCode"])
             self.assertNotIn("sourceAnchorId", row)
             self.assertNotIn("fieldId", row)
             self.assertNotIn("targetAnchorId", row)
-        self.assertIn("visibility 'self' is kept as written", result["stderr"])
-        self.assertNotIn("gap:", result["stderr"])
+        self.assertIn("Account Permission", result["stderr"])
+        self.assertIn("Account Visibility", result["stderr"])
+        self.assertIn("gap:", result["stderr"])
+        self.assertNotIn("visibility 'self'", result["stderr"])
         self.assertFalse(result["png_dir"].exists())
         self.assertEqual(account["config"]["avatar"], "none")
 
@@ -272,9 +279,14 @@ class FeedTemplateRegressionTests(unittest.TestCase):
             image = self.avatars.generate_avatar("solid", member_id, width=64, height=64)
             self.assertEqual(pngs[f"{member_id}.png"], image.png)
             self.assertTrue(by_id[member_id]["displayName"].startswith("system-002:L22:"))
-        self.assertEqual(account["visibility"], {"mode": "explicit", "value": "trusted friends"})
-        self.assertEqual(account["permissions"], {"mode": "explicit", "value": ["read", "write"]})
-        self.assertEqual(result["stderr"], "")
+        self.assertNotIn("visibility", account)
+        self.assertNotIn("permissions", account)
+        for key in ("visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode"):
+            self.assertNotIn(key, account)
+        self.assertEqual(anchors["North"]["visibilityMode"], "inherit")
+        self.assertEqual(anchors["South"]["permissionMode"], "inherit")
+        self.assertIn("Account Permission", result["stderr"])
+        self.assertIn("Account Visibility", result["stderr"])
 
     def test_simplyplural_single(self):
         template, export, result = self._generate("simplyplural", "model-feed-single.txt")
@@ -413,8 +425,8 @@ FEED_MULTIPLE_BASELINE = {
     "accountId": "account-001",
     "displayName": "example-pb-model-multiple",
     "email": "example-pb-model-multiple@thepluralbridge.org",
-    "visibility": {"mode": "explicit", "value": "self"},
-    "permissions": {"mode": "explicit", "value": ["read"]},
+    "account_permission": ["viewer"],
+    "account_visibility": "only you",
     "member_count": 55,
     "named_members": [
         ("member-001", "Popeye", True, False, [], ["id1", "id3"]),
@@ -458,12 +470,16 @@ FEED_MULTIPLE_BASELINE = {
         "anchor2": ["member-003"],
     },
     "popeye_occurrence": {
-        "visibility": {"mode": "explicit", "value": "self"},
-        "permissions": {"mode": "inherit"},
+        "visibilityMode": "explicit",
+        "visibilityTypeId": 1,
+        "permissionMode": "inherit",
+        "permissionCode": None,
     },
     "mickey_occurrence": {
-        "visibility": {"mode": "inherit"},
-        "permissions": {"mode": "explicit", "value": ["read", "write"]},
+        "visibilityMode": "inherit",
+        "visibilityTypeId": None,
+        "permissionMode": "explicit",
+        "permissionCode": "editor",
     },
 }
 
@@ -476,8 +492,8 @@ FEED_ACCEPTANCE_BASELINE = {
         ("system-002", "system", "South"),
     ],
     "tree_roots": ["system-001", "system-002"],
-    "visibility": {"mode": "explicit", "value": "trusted friends"},
-    "permissions": {"mode": "explicit", "value": ["read", "write"]},
+    "account_permission": ["viewer"],
+    "account_visibility": "trusted friends",
 }
 
 
@@ -549,8 +565,8 @@ class PluralBridgeFeedSemanticBaselineTests(unittest.TestCase):
         self.assertEqual(account["accountId"], baseline["accountId"])
         self.assertEqual(account["displayName"], baseline["displayName"])
         self.assertEqual(account["email"], baseline["email"])
-        self.assertEqual(account["visibility"], baseline["visibility"])
-        self.assertEqual(account["permissions"], baseline["permissions"])
+        self.assertNotIn("visibility", account)
+        self.assertNotIn("permissions", account)
         self.assertEqual(len(account["members"]), baseline["member_count"])
         members = {member["memberId"]: member for member in account["members"]}
         for member_id, name, fronting, archived, note_ids, _fields in baseline["named_members"]:
@@ -576,8 +592,10 @@ class PluralBridgeFeedSemanticBaselineTests(unittest.TestCase):
             baseline["notes"],
         )
         for note in account["notes"]:
-            self.assertEqual(note["visibility"], {"mode": "inherit"})
-            self.assertEqual(note["permissions"], {"mode": "inherit"})
+            self.assertNotIn("visibility", note)
+            self.assertNotIn("permissions", note)
+            for key in ("visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode"):
+                self.assertNotIn(key, note)
         owned = [
             (name, object_type, object_id, description)
             for name, object_type, object_id, description in _legacy_or_owned_fields(account)
@@ -591,11 +609,11 @@ class PluralBridgeFeedSemanticBaselineTests(unittest.TestCase):
         for anchor_id, member_ids in baseline["placements"].items():
             self.assertEqual([occ["memberId"] for occ in tree[anchor_id]["members"]], member_ids)
         popeye = next(occ for occ in tree["anchor1"]["members"] if occ["memberId"] == "member-001")
-        self.assertEqual(popeye["visibility"], baseline["popeye_occurrence"]["visibility"])
-        self.assertEqual(popeye["permissions"], baseline["popeye_occurrence"]["permissions"])
+        for key, value in baseline["popeye_occurrence"].items():
+            self.assertEqual(popeye[key], value)
         mickey = next(occ for occ in tree["anchor3"]["members"] if occ["memberId"] == "member-004")
-        self.assertEqual(mickey["visibility"], baseline["mickey_occurrence"]["visibility"])
-        self.assertEqual(mickey["permissions"], baseline["mickey_occurrence"]["permissions"])
+        for key, value in baseline["mickey_occurrence"].items():
+            self.assertEqual(mickey[key], value)
         theatre = next(anchor for anchor in account["anchors"] if anchor["anchorId"] == "anchor4")
         self.assertEqual(theatre.get("noteIds"), ["id2"])
 
@@ -610,8 +628,8 @@ class PluralBridgeFeedSemanticBaselineTests(unittest.TestCase):
             baseline["anchors"],
         )
         self.assertEqual([node["anchorId"] for node in account["tree"]], baseline["tree_roots"])
-        self.assertEqual(account["visibility"], baseline["visibility"])
-        self.assertEqual(account["permissions"], baseline["permissions"])
+        self.assertNotIn("visibility", account)
+        self.assertNotIn("permissions", account)
         self.assertNotIn("customFields", account)
         self.assertNotIn("relationships", account)
         self.assertTrue(all(member["isArchived"] is False for member in account["members"]))
@@ -1097,6 +1115,135 @@ Account
         self.assertEqual(fields["harbor"]["description"], "System value")
         self.assertEqual(fields["harbor"]["customFieldTypeCode"], 6)
         self.assertEqual(fields["harbor"]["objectType"], "system")
+
+    def test_feed_policies_map_catalog_values_and_keep_placement_ownership(self):
+        export, gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  Permission: viewer
+  Visibility: only you
+  System: Harbor:harbor
+  [
+    visibility: therapists
+    permission: manager
+    Member: Ada
+    [
+      visibility: only you
+      permission: viewer
+    ]
+  ]
+  System: Annex:annex
+  [
+    Member: Ada
+    [
+      visibility: caregivers
+      permission: editor
+    ]
+  ]
+]
+""")
+        self.assertEqual(len(gaps), 2)
+        self.assertTrue(all("no individual policy" in gap for gap in gaps))
+        account = export["account"]
+        self.assertNotIn("visibility", account)
+        self.assertNotIn("permissions", account)
+        anchors = {anchor["anchorId"]: anchor for anchor in account["anchors"]}
+        self.assertEqual(anchors["harbor"]["visibilityMode"], "explicit")
+        self.assertEqual(anchors["harbor"]["visibilityTypeId"], 5)
+        self.assertEqual(anchors["harbor"]["permissionMode"], "explicit")
+        self.assertEqual(anchors["harbor"]["permissionCode"], "manager")
+        self.assertEqual(anchors["annex"]["visibilityMode"], "inherit")
+        self.assertIsNone(anchors["annex"]["visibilityTypeId"])
+        tree = {node["anchorId"]: node for node in _walk(account["tree"])}
+        harbor_ada = tree["harbor"]["members"][0]
+        annex_ada = tree["annex"]["members"][0]
+        self.assertEqual(harbor_ada["memberId"], annex_ada["memberId"])
+        self.assertEqual(harbor_ada["visibilityTypeId"], 1)
+        self.assertEqual(harbor_ada["permissionCode"], "viewer")
+        self.assertEqual(annex_ada["visibilityTypeId"], 9)
+        self.assertEqual(annex_ada["permissionCode"], "editor")
+        member = account["members"][0]
+        for key in ("visibilityMode", "visibilityTypeId", "permissionMode", "permissionCode"):
+            self.assertNotIn(key, member)
+
+    def test_feed_maps_legacy_self_visibility_like_only_you(self):
+        only_you, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    visibility: only you
+    Member: Ada
+    [
+      visibility: only you
+    ]
+  ]
+]
+""")
+        legacy, _gaps = self._render("""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    visibility: self
+    Member: Ada
+    [
+      visibility: self
+    ]
+  ]
+]
+""")
+        expected = {
+            "visibilityMode": "explicit",
+            "visibilityTypeId": 1,
+            "permissionMode": "inherit",
+            "permissionCode": None,
+        }
+        for export in (only_you, legacy):
+            anchor = export["account"]["anchors"][0]
+            occ = export["account"]["tree"][0]["members"][0]
+            for key, value in expected.items():
+                self.assertEqual(anchor[key], value)
+                self.assertEqual(occ[key], value)
+        self.assertEqual(
+            {key: only_you["account"]["anchors"][0][key] for key in expected},
+            {key: legacy["account"]["anchors"][0][key] for key in expected},
+        )
+        self.assertEqual(
+            {key: only_you["account"]["tree"][0]["members"][0][key] for key in expected},
+            {key: legacy["account"]["tree"][0]["members"][0][key] for key in expected},
+        )
+
+    def test_feed_rejects_invalid_pluralbridge_policies(self):
+        cases = (
+            ("visibility: selected people", "reserved"),
+            ("permission: read", "not a PluralBridge permission code"),
+            ("permission: read,write", "single PluralBridge permission code"),
+        )
+        for setting, needle in cases:
+            with self.subTest(setting=setting):
+                with self.assertRaises(self.pluralbridge.ImportRenderError) as caught:
+                    self._render(f"""
+Account
+[
+  name: n
+  email: n@example.org
+  System: Harbor
+  [
+    Member: Ada
+    [
+      {setting}
+    ]
+  ]
+]
+""")
+                self.assertIn(needle, str(caught.exception))
 
 
 class RejectedFeedPreservesOutputTests(unittest.TestCase):

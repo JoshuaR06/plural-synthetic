@@ -19,7 +19,7 @@ PluralBridge JSON is `out/imports/pluralbridge/<feed-stem>.json`. Its PNGs are `
 An optional `Config` block, then one `Account` block. `Config` holds the global avatar defaults. Inside `Account`:
 
 - `name:` and `email:` at account scope. These become `account.displayName` and `account.email` in PluralBridge. Both are required. The importer does not invent a username.
-- `Permission:` and `Visibility:` at account scope. A permission list is comma-separated (`read` or `read,write`). Each type stays a separate array entry. `all` is not expanded. The type `inherit` stays in the array and does not become `{"mode":"inherit"}`. Omitted account permission or visibility is `{"mode":"inherit"}` in PluralBridge.
+- `Permission:` and `Visibility:` at account scope. A permission list is comma-separated (`read` or `read,write`). Each type stays a separate array entry. `all` is not expanded. The type `inherit` stays in the array. PluralBridge reports account permission and visibility as gaps because accounts have no individual policies.
 - `Place:`, `System:`, and `Group:` create anchors. A following `[` … `]` block is that anchor’s body. Nesting is tree containment. An optional `:scriptId` on those anchors resolves forward references. Member lines do not take a script id in this cut.
 - `Notes`, `CustomFields`, `PrivacyBuckets`, `Friends`, and `CustomFronts` are account-level definition blocks. Anchor names are unique. Anchor script ids are unique. Note, field, bucket, friend, and custom-front script ids are unique inside their own block.
 
@@ -29,7 +29,7 @@ System: The Harbor:anchor1
   related->Main House:anchor2
   Member: Popeye
   [
-    visibility: self
+    visibility: only you
     field: id1
     front: true
   ]
@@ -39,7 +39,7 @@ System: The Harbor:anchor1
 
 `Member: Name` is one shared member for the whole account. The same name later is another occurrence of that member, not a new member. `Member:1-250` and `Member: 1-250` expand to 250 distinct members in that declaration. A second range, including the same numbers under another anchor, is another 250 members. A range member’s PluralBridge id is `member-<anchorId>-L<line>-<n>` and its display name is `<anchorId>:L<line>:<n>`.
 
-Inside a member block: `visibility:`, `permission:`, `field:`, `note:`, `front:true` or `front:false`, `archived:true` or `archived:false`, `archivedReason: 'text'`, `bucket: bucketId`, and `description: 'text'`. `field: id1` still refers to a definition. `field: id1 'Sailor'` also stores that member’s value. Omitted visibility and permission on an occurrence become `{"mode":"inherit"}` in PluralBridge. A supplied permission becomes `{"mode":"explicit","value":["read"]}` or a longer array. A supplied visibility becomes `{"mode":"explicit","value":"..."}`. Permission types are not mapped to roles.
+Inside a member block: `visibility:`, `permission:`, `field:`, `note:`, `front:true` or `front:false`, `archived:true` or `archived:false`, `archivedReason: 'text'`, `bucket: bucketId`, and `description: 'text'`. `field: id1` still refers to a definition. `field: id1 'Sailor'` also stores that member’s value. Omitted visibility and permission on an occurrence become inherit policy fields in PluralBridge. A supplied PluralBridge permission is one of `viewer`, `editor`, `manager`, or `owner`. A supplied PluralBridge visibility is a catalog name other than reserved `selected people`. Permission types are not mapped to roles.
 
 ```text
 PrivacyBuckets
@@ -66,7 +66,7 @@ CustomFronts
 
 `archived` and `archivedReason` belong to the shared member. `bucket:` refers to a `PrivacyBuckets` script id. A custom front’s `front` is that front’s current state, not a member’s `front`. `front:false` does not create history. Quoted text is UTF-8; a curly apostrophe inside the quotes is part of the text.
 
-Visibility values are `only you`, `trusted friends`, `all friends`, `selected people`, and `inherit`. The token `self` is kept as written. It is not the vocabulary’s `only you`, and the run prints a notice rather than renaming it. The vocabulary list is [`docs/visibility-permissions-roles.txt`](../docs/visibility-permissions-roles.txt).
+Shared feed visibility values are `only you`, `trusted friends`, `all friends`, `selected people`, `inherit`, `therapists`, `physicians`, `family members`, `partners`, `caregivers`, and `unset`. The token `self` is kept as written for Simply Plural, PluralKit, and PluralPort, and the run prints a notice rather than renaming it. PluralBridge maps `self` to explicit catalog ID `1`, the same as `only you`. Reserved `selected people` remains unavailable. The vocabulary list is [`docs/visibility-permissions-roles.txt`](../docs/visibility-permissions-roles.txt).
 
 `field:` and `note:` refer to account-level definitions. `field:` on a member becomes a type 5 owned field. `field:` on a Place, System, or Group becomes a type 6 owned field. The quoted text on `field: id1 'Sailor'` is stored in `description`. A citation with no quotes stores `null`. An empty quoted value stores `""`. Ranks are `1..n` per owner in first-seen citation order. A field cited by more than one owner becomes one owned record per owner. Feed definitions are identified by script id, so two fields may share a `fieldName`. An unused definition is omitted and reported as a gap. Members and anchors do not carry `fieldIds`. `note:` on a Place, System, or Group is that anchor’s `noteIds`. That anchor note list is a feed-specific limitation; the twelve canonical examples do not use it. `note:` inside a member block is that member’s `noteIds`. The two lists are separate. The same note may appear in both. A repeated script id on one anchor or member is stored once, in first-seen order. The Notes block may follow the anchor or member that cites it. An undefined note id is an error at the reference line. An anchor note is not copied onto the members placed inside that anchor.
 
@@ -145,11 +145,11 @@ Range names include the anchor id and the declaration line so two `Member:1-250`
 
 ## Notices and gaps
 
-Visibility `self` is kept and printed as a notice. [`docs/visibility-permissions-roles.txt`](../docs/visibility-permissions-roles.txt) calls the same idea `only you`.
+Visibility `self` is kept and printed as a notice for Simply Plural, PluralKit, and PluralPort. [`docs/visibility-permissions-roles.txt`](../docs/visibility-permissions-roles.txt) calls the same idea `only you`. PluralBridge maps `self` to explicit catalog ID `1`, the same as `only you`.
 
-Account name, email, permission, and visibility are serialized in PluralBridge. They are not reported as omitted gaps.
+Account name and email are serialized in PluralBridge. Account permission and visibility are reported as gaps because accounts have no individual policies.
 
-Anchor-level permission and visibility still have no JSON field. A feed that sets them is reported as a gap and those values are not serialized. The templates in this directory do not set them.
+Anchor-level permission and visibility are serialized as PluralBridge policy fields. The PluralBridge templates may set them.
 
 PluralBridge serializes field values on owned type 5 and type 6 records. It still reports buckets, friends, custom fronts, archive state, and member descriptions as gaps instead of inventing JSON for them. Simply Plural, PluralPort, and PluralKit each apply their own mapping. Those results are in the template guides and in:
 
